@@ -6,7 +6,9 @@ import {
   equalShares,
   expensesFromCsv,
   expensesToCsv,
+  mergeSplitPeople,
   monthlyTotals,
+  normalizeSplitPeople,
   parseParticipants,
   validateExpenseInput,
   validateSettingsInput,
@@ -92,6 +94,39 @@ describe("validation", () => {
     expect(validateSettingsInput({ budget: 10000, currency: "₹" }).ok).toBe(true);
     expect(validateSettingsInput({ budget: -1 }).ok).toBe(false);
     expect(validateSettingsInput({ currency: "BTC" }).ok).toBe(false);
+    expect(validateSettingsInput({}).ok).toBe(false);
+  });
+
+  it("validates saved split people", () => {
+    const result = validateSettingsInput({
+      splitPeople: [" Meera ", "Arun", "meera", "ARUN"],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.splitPeople).toEqual(["Meera", "Arun"]);
+    expect(validateSettingsInput({ splitPeople: [] }).ok).toBe(true);
+    expect(validateSettingsInput({ splitPeople: ["me"] }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: ["Me"] }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: [""] }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: ["x".repeat(41)] }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: "Meera" }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: [42] }).ok).toBe(false);
+    const fiftyOne = Array.from({ length: 51 }, (_, i) => `Person ${i + 1}`);
+    expect(validateSettingsInput({ splitPeople: fiftyOne }).ok).toBe(false);
+    expect(validateSettingsInput({ splitPeople: fiftyOne.slice(0, 50) }).ok).toBe(true);
+  });
+
+  it("normalizes and merges saved split people", () => {
+    expect(normalizeSplitPeople([" Meera", "MEERA", "Arun"])).toEqual(["Meera", "Arun"]);
+    expect(normalizeSplitPeople("Meera")).toBeNull();
+    expect(normalizeSplitPeople(["me"])).toBeNull();
+    expect(mergeSplitPeople(["Meera"], ["arun", "MEERA", "Kiran"])).toEqual([
+      "Meera",
+      "arun",
+      "Kiran",
+    ]);
+    expect(mergeSplitPeople(["Meera"], ["me", ""])).toEqual(["Meera"]);
+    const full = Array.from({ length: 50 }, (_, i) => `Person ${i + 1}`);
+    expect(mergeSplitPeople(full, ["Extra"])).toEqual(full);
   });
 });
 

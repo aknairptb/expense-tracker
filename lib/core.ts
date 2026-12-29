@@ -58,9 +58,61 @@ export interface ExpenseInput {
 export interface Settings {
   budget: number;
   currency: string;
+  /** Saved split participant names for one-tap adding. */
+  splitPeople: string[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { budget: 0, currency: "₹" };
+export const DEFAULT_SETTINGS: Settings = { budget: 0, currency: "₹", splitPeople: [] };
+
+export const MAX_PARTICIPANTS = 20;
+export const MAX_NAME_LENGTH = 40;
+export const MAX_SAVED_PEOPLE = 50;
+
+/**
+ * Validate/normalize a saved-people list: trimmed names of 1-40 chars,
+ * case-insensitively de-duplicated (first spelling wins), "me" reserved,
+ * at most MAX_SAVED_PEOPLE entries. Returns null when invalid.
+ */
+export function normalizeSplitPeople(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") return null;
+    const name = entry.trim();
+    if (!name || name.length > MAX_NAME_LENGTH || name.toLowerCase() === "me") return null;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  if (names.length > MAX_SAVED_PEOPLE) return null;
+  return names;
+}
+
+/** Merge new names into the saved list (existing order/spelling kept, capped). */
+export function mergeSplitPeople(existing: string[], names: string[]): string[] {
+  const merged = normalizeSplitPeople([...existing, ...names]);
+  if (merged) return merged;
+  // Over the cap or invalid entries: keep existing plus valid new names up to the cap.
+  const result = [...existing];
+  const seen = new Set(result.map((name) => name.toLowerCase()));
+  for (const raw of names) {
+    const name = raw.trim();
+    if (
+      !name ||
+      name.length > MAX_NAME_LENGTH ||
+      name.toLowerCase() === "me" ||
+      seen.has(name.toLowerCase()) ||
+      result.length >= MAX_SAVED_PEOPLE
+    ) {
+      continue;
+    }
+    seen.add(name.toLowerCase());
+    result.push(name);
+  }
+  return result;
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -167,7 +219,22 @@ export function validateSettingsInput(
     value.currency = raw.currency;
   }
 
-  if (value.budget === undefined && value.currency === undefined) {
+  if (raw.splitPeople !== undefined) {
+    const splitPeople = normalizeSplitPeople(raw.splitPeople);
+    if (!splitPeople) {
+      return {
+        ok: false,
+        error: `Saved names must be up to ${MAX_SAVED_PEOPLE} names of 1-40 characters, not "me".`,
+      };
+    }
+    value.splitPeople = splitPeople;
+  }
+
+  if (
+    value.budget === undefined &&
+    value.currency === undefined &&
+    value.splitPeople === undefined
+  ) {
     return { ok: false, error: "Nothing to update." };
   }
   return { ok: true, value };
@@ -413,9 +480,6 @@ export interface PersonBalance {
   /** Positive = person owes me, negative = I owe person. */
   net: number;
 }
-
-export const MAX_PARTICIPANTS = 20;
-export const MAX_NAME_LENGTH = 40;
 
 function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;

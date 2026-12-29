@@ -19,6 +19,7 @@ import {
   expensesToCsv,
   formatDate,
   formatMoney,
+  mergeSplitPeople,
   parseParticipants,
   sumExpenses,
   todayISO,
@@ -292,6 +293,127 @@ function CustomShareRows(props: {
   );
 }
 
+/**
+ * Saved split people as tappable chips, synced both ways with the
+ * comma-separated participants field. Tap a chip to add/remove that person;
+ * × removes them from the saved list; "+ Add" saves a new name manually.
+ * New participant names are also auto-saved when a split is created.
+ */
+function SavedPeoplePicker(props: {
+  savedPeople: string[];
+  participantsText: string;
+  onParticipantsTextChange: (text: string) => void;
+  onAddPerson: (name: string) => boolean;
+  onRemovePerson: (name: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const selected = parseParticipants(props.participantsText);
+  const selectedKeys = new Set(selected.map((name) => name.toLowerCase()));
+
+  function toggle(name: string) {
+    const next = selectedKeys.has(name.toLowerCase())
+      ? selected.filter((person) => person.toLowerCase() !== name.toLowerCase())
+      : [...selected, name];
+    props.onParticipantsTextChange(next.join(", "));
+  }
+
+  function submitDraft() {
+    const name = draft.trim();
+    if (!name) return;
+    if (props.onAddPerson(name)) {
+      if (!selectedKeys.has(name.toLowerCase())) {
+        props.onParticipantsTextChange([...selected, name].join(", "));
+      }
+      setDraft("");
+      setAdding(false);
+    }
+  }
+
+  return (
+    <div>
+      <span className="label">Saved people</span>
+      {props.savedPeople.length === 0 && !adding && (
+        <p className="mb-2 text-sm text-[#b8b2a7]">
+          Names you split with will be saved here for one-tap adding.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {props.savedPeople.map((name) => {
+          const isSelected = selectedKeys.has(name.toLowerCase());
+          return (
+            <span key={name} className={`chip !py-1.5 !pl-2 !pr-1.5 ${isSelected ? "active" : ""}`}>
+              <button
+                type="button"
+                className="flex items-center gap-2"
+                aria-pressed={isSelected}
+                aria-label={`${isSelected ? "Remove" : "Add"} ${name} ${isSelected ? "from" : "to"} this split`}
+                onClick={() => toggle(name)}
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#332a1a] text-xs font-semibold text-[#e3c98a]">
+                  {name.slice(0, 1).toUpperCase()}
+                </span>
+                {name}
+              </button>
+              <button
+                type="button"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-[#9c968c] transition hover:bg-[#2a2a30] hover:text-[#f5f1e8]"
+                aria-label={`Remove ${name} from saved people`}
+                title={`Remove ${name} from saved people`}
+                onClick={() => props.onRemovePerson(name)}
+              >
+                ×
+              </button>
+            </span>
+          );
+        })}
+        {!adding && (
+          <button type="button" className="chip !py-1.5" onClick={() => setAdding(true)}>
+            + Add
+          </button>
+        )}
+      </div>
+      {adding && (
+        <div className="mt-2 flex gap-2">
+          <input
+            className="input !min-h-[2.75rem] flex-1"
+            type="text"
+            maxLength={40}
+            placeholder="Name to save"
+            aria-label="Name to save"
+            value={draft}
+            autoFocus
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submitDraft();
+              }
+              if (event.key === "Escape") {
+                setDraft("");
+                setAdding(false);
+              }
+            }}
+          />
+          <button type="button" className="btn-secondary shrink-0 !min-h-[2.75rem]" onClick={submitDraft}>
+            Save
+          </button>
+          <button
+            type="button"
+            className="btn-secondary shrink-0 !min-h-[2.75rem]"
+            onClick={() => {
+              setDraft("");
+              setAdding(false);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ExpenseApp() {
   const [mode, setMode] = useState<Mode>("loading");
   const [configured, setConfigured] = useState(true);
@@ -556,10 +678,19 @@ export default function ExpenseApp() {
       const savedSplits = localStorage.getItem(DEMO_SPLITS_KEY);
       const savedSettlements = localStorage.getItem(DEMO_SETTLEMENTS_KEY);
       setExpenses(savedExpenses ? sortExpenses(JSON.parse(savedExpenses) as Expense[]) : demoSeed());
+      const parsedSettings = savedSettings
+        ? (JSON.parse(savedSettings) as Settings)
+        : null;
       setSettings(
-        savedSettings
-          ? { ...DEFAULT_SETTINGS, ...(JSON.parse(savedSettings) as Settings) }
-          : { budget: 10000, currency: "₹" },
+        parsedSettings
+          ? {
+              ...DEFAULT_SETTINGS,
+              ...parsedSettings,
+              splitPeople: Array.isArray(parsedSettings.splitPeople)
+                ? parsedSettings.splitPeople
+                : ["Meera", "Arun"],
+            }
+          : { budget: 10000, currency: "₹", splitPeople: ["Meera", "Arun"] },
       );
       setSplits(
         savedSplits ? sortSplits(JSON.parse(savedSplits) as Split[]) : demoSeedSplits(),
@@ -571,7 +702,7 @@ export default function ExpenseApp() {
       );
     } catch {
       setExpenses(demoSeed());
-      setSettings({ budget: 10000, currency: "₹" });
+      setSettings({ budget: 10000, currency: "₹", splitPeople: ["Meera", "Arun"] });
       setSplits(demoSeedSplits());
       setSettlements(demoSeedSettlements());
     }
@@ -599,22 +730,63 @@ export default function ExpenseApp() {
     setMode("auth");
   }
 
-  async function saveSettings(next: Settings) {
-    setSettings(next);
+  async function saveSettings(partial: Partial<Settings>) {
+    setSettings((current) => ({ ...current, ...partial }));
     if (mode === "demo") return;
     const saved = await apiFetch<Settings>("/api/settings", {
       method: "PUT",
-      body: JSON.stringify(next),
+      body: JSON.stringify(partial),
     });
     setSettings({ ...DEFAULT_SETTINGS, ...saved });
   }
 
   async function changeCurrency(nextCurrency: string) {
     try {
-      await saveSettings({ ...settings, currency: nextCurrency });
+      await saveSettings({ currency: nextCurrency });
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not save currency.", "error");
     }
+  }
+
+  /** Auto-save participant names so they appear as one-tap chips next time. */
+  async function rememberSplitPeople(names: string[]) {
+    const merged = mergeSplitPeople(settings.splitPeople, names);
+    if (merged.length === settings.splitPeople.length) return;
+    try {
+      await saveSettings({ splitPeople: merged });
+    } catch {
+      toast("Split saved, but the names could not be saved for next time.", "error");
+    }
+  }
+
+  function addSavedPerson(name: string): boolean {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.length > 40 || trimmed.toLowerCase() === "me") {
+      toast("Names must be 1-40 characters and not \"me\".", "error");
+      return false;
+    }
+    if (settings.splitPeople.some((person) => person.toLowerCase() === trimmed.toLowerCase())) {
+      toast(`${trimmed} is already saved.`);
+      return true;
+    }
+    if (settings.splitPeople.length >= 50) {
+      toast("Saved people is full (50 names). Remove one first.", "error");
+      return false;
+    }
+    void saveSettings({ splitPeople: [...settings.splitPeople, trimmed] }).catch((error) =>
+      toast(error instanceof Error ? error.message : "Could not save name.", "error"),
+    );
+    toast(`${trimmed} saved for next time.`);
+    return true;
+  }
+
+  function removeSavedPerson(name: string) {
+    void saveSettings({
+      splitPeople: settings.splitPeople.filter((person) => person !== name),
+    }).catch((error) =>
+      toast(error instanceof Error ? error.message : "Could not remove name.", "error"),
+    );
+    toast(`${name} removed from saved people.`);
   }
 
   async function createSplitRecord(input: SplitInput): Promise<Split> {
@@ -636,6 +808,7 @@ export default function ExpenseApp() {
             body: JSON.stringify(input),
           });
     setSplits((current) => sortSplits([saved, ...current]));
+    await rememberSplitPeople(saved.participants);
     return saved;
   }
 
@@ -1289,6 +1462,13 @@ export default function ExpenseApp() {
                           onChange={(event) => setSplitParticipantsText(event.target.value)}
                         />
                       </div>
+                      <SavedPeoplePicker
+                        savedPeople={settings.splitPeople}
+                        participantsText={splitParticipantsText}
+                        onParticipantsTextChange={setSplitParticipantsText}
+                        onAddPerson={addSavedPerson}
+                        onRemovePerson={removeSavedPerson}
+                      />
                       <div>
                         <label className="label" htmlFor="split-paid-by">Paid by</label>
                         <select
@@ -1451,6 +1631,9 @@ export default function ExpenseApp() {
             onDeleteSplit={askDeleteSplit}
             onRecordSettlement={recordSettlement}
             onDeleteSettlement={askDeleteSettlement}
+            savedPeople={settings.splitPeople}
+            onAddSavedPerson={addSavedPerson}
+            onRemoveSavedPerson={removeSavedPerson}
           />
         ) : (
           <div className="space-y-5">
@@ -1701,6 +1884,9 @@ function SplitsView(props: {
   onDeleteSplit: (split: Split) => void;
   onRecordSettlement: (input: SettlementInput) => Promise<boolean>;
   onDeleteSettlement: (settlement: Settlement) => void;
+  savedPeople: string[];
+  onAddSavedPerson: (name: string) => boolean;
+  onRemoveSavedPerson: (name: string) => void;
 }) {
   const [title, setTitle] = useState("");
   const [total, setTotal] = useState("");
@@ -1969,6 +2155,13 @@ function SplitsView(props: {
                 onChange={(event) => setParticipantsText(event.target.value)}
               />
             </div>
+            <SavedPeoplePicker
+              savedPeople={props.savedPeople}
+              participantsText={participantsText}
+              onParticipantsTextChange={setParticipantsText}
+              onAddPerson={props.onAddSavedPerson}
+              onRemovePerson={props.onRemoveSavedPerson}
+            />
             <div>
               <label className="label" htmlFor="new-split-paid-by">Paid by</label>
               <select
