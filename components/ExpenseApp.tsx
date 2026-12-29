@@ -163,6 +163,135 @@ function sortSettlements(settlements: Settlement[]): Settlement[] {
   );
 }
 
+type SplitMode = "equal" | "custom";
+
+/** Shared Equal|Custom split state used by Add Expense and the Splits tab. */
+function useSplitShares(totalAmount: number, participants: string[]) {
+  const [mode, setMode] = useState<SplitMode>("equal");
+  const [customShares, setCustomShares] = useState<string[]>([]);
+  const people = ["You", ...participants];
+  const values = people.map((_, index) => customShares[index] ?? "");
+  const allocatedPaise = values.reduce((sum, value) => {
+    const amount = Number(value);
+    return sum + (Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0);
+  }, 0);
+  const remainingPaise = Math.round(totalAmount * 100) - allocatedPaise;
+  const ready =
+    totalAmount > 0 &&
+    participants.length > 0 &&
+    remainingPaise === 0 &&
+    values.every((value) => value.trim() !== "" && Number(value) >= 0);
+
+  function switchMode(next: SplitMode) {
+    if (next === "custom" && mode !== "custom") {
+      // Prefill with equal shares, keeping any amounts already typed.
+      const equal = equalShares(totalAmount, participants.length + 1);
+      setCustomShares((current) =>
+        people.map((_, index) =>
+          current[index] !== undefined && current[index] !== ""
+            ? current[index]
+            : String(equal[index] ?? 0),
+        ),
+      );
+    }
+    setMode(next);
+  }
+
+  function setShare(index: number, value: string) {
+    setCustomShares((current) => {
+      const next = people.map((_, i) => current[i] ?? "");
+      next[index] = value;
+      return next;
+    });
+  }
+
+  function reset() {
+    setMode("equal");
+    setCustomShares([]);
+  }
+
+  return { mode, people, values, remainingPaise, ready, switchMode, setShare, reset };
+}
+
+function SplitModeToggle(props: { mode: SplitMode; onSwitch: (mode: SplitMode) => void }) {
+  return (
+    <div>
+      <span className="label">Split type</span>
+      <div className="segmented grid w-full grid-cols-2" role="group" aria-label="Split type">
+        <button
+          type="button"
+          className={props.mode === "equal" ? "active" : ""}
+          aria-pressed={props.mode === "equal"}
+          onClick={() => props.onSwitch("equal")}
+        >
+          Equal
+        </button>
+        <button
+          type="button"
+          className={props.mode === "custom" ? "active" : ""}
+          aria-pressed={props.mode === "custom"}
+          onClick={() => props.onSwitch("custom")}
+        >
+          Custom
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CustomShareRows(props: {
+  people: string[];
+  values: string[];
+  currency: string;
+  totalAmount: number;
+  remainingPaise: number;
+  onChange: (index: number, value: string) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      {props.people.map((person, index) => (
+        <div key={`${person}-${index}`} className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#332a1a] font-semibold text-[#e3c98a]">
+            {person.slice(0, 1).toUpperCase()}
+          </div>
+          <span className="min-w-0 flex-1 truncate font-medium">{person}</span>
+          <div className="relative w-32 shrink-0">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#b8b2a7]">
+              {props.currency}
+            </span>
+            <input
+              className="input amount !min-h-[2.75rem] !pl-8 text-right"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="0"
+              aria-label={`${person} share amount`}
+              value={props.values[index]}
+              onChange={(event) => props.onChange(index, event.target.value)}
+            />
+          </div>
+        </div>
+      ))}
+      {props.people.length <= 1 ? (
+        <p className="text-sm text-[#b8b2a7]">Add participant names above to set their amounts.</p>
+      ) : props.totalAmount <= 0 ? (
+        <p className="text-sm text-[#b8b2a7]">Enter the total amount first.</p>
+      ) : props.remainingPaise === 0 ? (
+        <p className="text-sm font-medium text-[#6fce9f]">Fully allocated ✓</p>
+      ) : props.remainingPaise > 0 ? (
+        <p className="text-sm font-medium text-[#eda45c]">
+          {formatMoney(props.remainingPaise / 100, props.currency)} left to allocate
+        </p>
+      ) : (
+        <p className="text-sm font-medium text-[#eda45c]">
+          {formatMoney(Math.abs(props.remainingPaise) / 100, props.currency)} over the total
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function ExpenseApp() {
   const [mode, setMode] = useState<Mode>("loading");
   const [configured, setConfigured] = useState(true);
@@ -373,6 +502,12 @@ export default function ExpenseApp() {
   );
   const effectiveSplitPaidBy =
     splitPaidBy === "me" || addSplitParticipants.includes(splitPaidBy) ? splitPaidBy : "me";
+  const expenseSplit = useSplitShares(Number(amount) || 0, addSplitParticipants);
+  const addMyCustomShare = Number(expenseSplit.values[0]) || 0;
+  const addCustomZeroShare =
+    splitEnabled && expenseSplit.mode === "custom" && expenseSplit.ready && addMyCustomShare <= 0;
+  const addSplitBlocked =
+    splitEnabled && expenseSplit.mode === "custom" && (!expenseSplit.ready || addMyCustomShare <= 0);
 
   const filteredExpenses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -595,11 +730,26 @@ export default function ExpenseApp() {
     let splitInput: SplitInput | null = null;
     let myShare = parsedAmount;
     if (splitEnabled) {
+      if (expenseSplit.mode === "custom" && !expenseSplit.ready) {
+        toast("Custom shares must add up exactly to the total amount.", "error");
+        return;
+      }
+      if (expenseSplit.mode === "custom" && addMyCustomShare <= 0) {
+        toast(
+          `Your share is ${formatMoney(0, currency)} — add it from the Splits tab instead.`,
+          "error",
+        );
+        return;
+      }
       const validated = validateSplitInput({
         title: description.trim() || categoryName(category),
         totalAmount: parsedAmount,
         paidBy: effectiveSplitPaidBy,
         participants: addSplitParticipants,
+        shares:
+          expenseSplit.mode === "custom"
+            ? expenseSplit.values.map((value) => Number(value))
+            : null,
         date,
       });
       if (!validated.ok) {
@@ -607,8 +757,10 @@ export default function ExpenseApp() {
         return;
       }
       splitInput = validated.value;
-      // Only my equal share counts as my spending.
-      myShare = equalShares(splitInput.totalAmount, splitInput.participants.length + 1)[0];
+      // Only my share (equal or custom) counts as my spending.
+      myShare =
+        splitInput.shares?.[0] ??
+        equalShares(splitInput.totalAmount, splitInput.participants.length + 1)[0];
     }
 
     const baseDescription = description.trim() || categoryName(category);
@@ -643,6 +795,7 @@ export default function ExpenseApp() {
           setSplitEnabled(false);
           setSplitParticipantsText("");
           setSplitPaidBy("me");
+          expenseSplit.reset();
           toast(
             `Expense added — your share is ${formatMoney(myShare, currency)}, split recorded.`,
           );
@@ -1150,18 +1303,45 @@ export default function ExpenseApp() {
                           ))}
                         </select>
                       </div>
-                      <p className="text-sm leading-6 text-[#b8b2a7]">
-                        {addSplitParticipants.length && Number(amount) > 0
-                          ? `Split equally between you and ${addSplitParticipants.join(", ")}. Only your share (${formatMoney(
-                              equalShares(Number(amount), addSplitParticipants.length + 1)[0],
-                              currency,
-                            )}) counts as your spending.`
-                          : "Enter the total amount and names — only your equal share counts as your spending."}
-                      </p>
+                      <SplitModeToggle mode={expenseSplit.mode} onSwitch={expenseSplit.switchMode} />
+                      {expenseSplit.mode === "custom" && (
+                        <CustomShareRows
+                          people={expenseSplit.people}
+                          values={expenseSplit.values}
+                          currency={currency}
+                          totalAmount={Number(amount) || 0}
+                          remainingPaise={expenseSplit.remainingPaise}
+                          onChange={expenseSplit.setShare}
+                        />
+                      )}
+                      {addCustomZeroShare ? (
+                        <p className="text-sm font-medium text-[#eda45c]">
+                          Your share is {formatMoney(0, currency)} — add it from the Splits
+                          tab instead.
+                        </p>
+                      ) : (
+                        <p className="text-sm leading-6 text-[#b8b2a7]">
+                          {addSplitParticipants.length && Number(amount) > 0
+                            ? expenseSplit.mode === "custom"
+                              ? `Split by custom amounts between you and ${addSplitParticipants.join(", ")}. Only your share (${formatMoney(
+                                  addMyCustomShare,
+                                  currency,
+                                )}) counts as your spending.`
+                              : `Split equally between you and ${addSplitParticipants.join(", ")}. Only your share (${formatMoney(
+                                  equalShares(Number(amount), addSplitParticipants.length + 1)[0],
+                                  currency,
+                                )}) counts as your spending.`
+                            : "Enter the total amount and names — only your share counts as your spending."}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
-                <button type="submit" className="btn-primary w-full py-3.5" disabled={busy}>
+                <button
+                  type="submit"
+                  className="btn-primary w-full py-3.5"
+                  disabled={busy || addSplitBlocked}
+                >
                   <Icon path="M12 5v14M5 12h14" className="h-5 w-5" />
                   {busy ? "Adding…" : "Add Expense"}
                 </button>
@@ -1527,8 +1707,6 @@ function SplitsView(props: {
   const [splitDate, setSplitDate] = useState(todayISO());
   const [participantsText, setParticipantsText] = useState("");
   const [paidBy, setPaidBy] = useState("me");
-  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
-  const [customShares, setCustomShares] = useState<string[]>([]);
   const [formError, setFormError] = useState("");
   const [settling, setSettling] = useState<PersonBalance | null>(null);
   const [settleAmount, setSettleAmount] = useState("");
@@ -1542,41 +1720,15 @@ function SplitsView(props: {
   const effectivePaidBy =
     paidBy === "me" || participants.includes(paidBy) ? paidBy : "me";
   const totalAmount = Number(total) || 0;
-  const people = ["You", ...participants];
-  const customValues = people.map((_, index) => customShares[index] ?? "");
-  const allocatedPaise = customValues.reduce((sum, value) => {
-    const amount = Number(value);
-    return sum + (Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0);
-  }, 0);
-  const remainingPaise = Math.round(totalAmount * 100) - allocatedPaise;
-  const customReady =
-    totalAmount > 0 &&
-    participants.length > 0 &&
-    remainingPaise === 0 &&
-    customValues.every((value) => value.trim() !== "" && Number(value) >= 0);
+  const splitSharesState = useSplitShares(totalAmount, participants);
+  const splitMode = splitSharesState.mode;
+  const people = splitSharesState.people;
+  const customValues = splitSharesState.values;
+  const remainingPaise = splitSharesState.remainingPaise;
+  const customReady = splitSharesState.ready;
+  const switchSplitMode = splitSharesState.switchMode;
+  const setCustomShare = splitSharesState.setShare;
 
-  function switchSplitMode(mode: "equal" | "custom") {
-    if (mode === "custom" && splitMode !== "custom") {
-      // Prefill with equal shares, keeping any amounts already typed.
-      const equal = equalShares(totalAmount, participants.length + 1);
-      setCustomShares((current) =>
-        people.map((_, index) =>
-          current[index] !== undefined && current[index] !== ""
-            ? current[index]
-            : String(equal[index] ?? 0),
-        ),
-      );
-    }
-    setSplitMode(mode);
-  }
-
-  function setCustomShare(index: number, value: string) {
-    setCustomShares((current) => {
-      const next = people.map((_, i) => current[i] ?? "");
-      next[index] = value;
-      return next;
-    });
-  }
   const owedToMe = props.balances
     .filter((balance) => balance.net > 0)
     .reduce((sum, balance) => sum + balance.net, 0);
@@ -1606,8 +1758,7 @@ function SplitsView(props: {
       setTotal("");
       setParticipantsText("");
       setPaidBy("me");
-      setSplitMode("equal");
-      setCustomShares([]);
+      splitSharesState.reset();
       setSplitDate(todayISO());
     }
   }
@@ -1832,27 +1983,7 @@ function SplitsView(props: {
                 ))}
               </select>
             </div>
-            <div>
-              <span className="label">Split type</span>
-              <div className="segmented grid w-full grid-cols-2" role="group" aria-label="Split type">
-                <button
-                  type="button"
-                  className={splitMode === "equal" ? "active" : ""}
-                  aria-pressed={splitMode === "equal"}
-                  onClick={() => switchSplitMode("equal")}
-                >
-                  Equal
-                </button>
-                <button
-                  type="button"
-                  className={splitMode === "custom" ? "active" : ""}
-                  aria-pressed={splitMode === "custom"}
-                  onClick={() => switchSplitMode("custom")}
-                >
-                  Custom
-                </button>
-              </div>
-            </div>
+            <SplitModeToggle mode={splitMode} onSwitch={switchSplitMode} />
             {splitMode === "equal" && participants.length > 0 && totalAmount > 0 && (
               <p className="text-sm leading-6 text-[#b8b2a7]">
                 Each person&apos;s share:{" "}
@@ -1863,49 +1994,14 @@ function SplitsView(props: {
               </p>
             )}
             {splitMode === "custom" && (
-              <div className="space-y-3">
-                {people.map((person, index) => (
-                  <div key={`${person}-${index}`} className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#332a1a] font-semibold text-[#e3c98a]">
-                      {person.slice(0, 1).toUpperCase()}
-                    </div>
-                    <span className="min-w-0 flex-1 truncate font-medium">{person}</span>
-                    <div className="relative w-32 shrink-0">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#b8b2a7]">
-                        {props.currency}
-                      </span>
-                      <input
-                        className="input amount !min-h-[2.75rem] !pl-8 text-right"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        inputMode="decimal"
-                        placeholder="0"
-                        aria-label={`${person} share amount`}
-                        value={customValues[index]}
-                        onChange={(event) => setCustomShare(index, event.target.value)}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {participants.length === 0 ? (
-                  <p className="text-sm text-[#b8b2a7]">
-                    Add participant names above to set their amounts.
-                  </p>
-                ) : totalAmount <= 0 ? (
-                  <p className="text-sm text-[#b8b2a7]">Enter the total amount first.</p>
-                ) : remainingPaise === 0 ? (
-                  <p className="text-sm font-medium text-[#6fce9f]">Fully allocated ✓</p>
-                ) : remainingPaise > 0 ? (
-                  <p className="text-sm font-medium text-[#eda45c]">
-                    {formatMoney(remainingPaise / 100, props.currency)} left to allocate
-                  </p>
-                ) : (
-                  <p className="text-sm font-medium text-[#eda45c]">
-                    {formatMoney(Math.abs(remainingPaise) / 100, props.currency)} over the total
-                  </p>
-                )}
-              </div>
+              <CustomShareRows
+                people={people}
+                values={customValues}
+                currency={props.currency}
+                totalAmount={totalAmount}
+                remainingPaise={remainingPaise}
+                onChange={setCustomShare}
+              />
             )}
             {formError && <p className="text-sm text-[#f08a80]">{formError}</p>}
             <button
