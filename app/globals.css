@@ -2,7 +2,7 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-system, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-system, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
   --font-mono: var(--font-inter), ui-sans-system, system-ui, sans-serif;
   --color-paper: #0e0e10;
   --color-card: #1a1a1d;
@@ -43,15 +43,19 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-inter), ui-sans-system, system-ui, sans-serif;
+  letter-spacing: -0.011em;
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
-h3 {
-  font-family: var(--font-jakarta), var(--font-inter), ui-sans-system, system-ui, sans-serif;
-  letter-spacing: -0.02em;
+h3,
+.font-display {
+  font-family: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  font-variation-settings: "opsz" 72, "SOFT" 40, "WONK" 0;
+  letter-spacing: -0.015em;
 }
 
 button,
