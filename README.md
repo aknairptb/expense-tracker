@@ -10,7 +10,7 @@ Personal expense tracker rebuilt with **Next.js, TypeScript, Tailwind CSS, Supab
 - Analytics with six-month comparison, category breakdown, and 90-day heatmap
 - Monthly budget alerts and currency selection (₹, $, €, £)
 - Payment methods and recurring-expense markers
-- Split expenses (🤝 Splits): equal splits with named participants, per-person
+- Split expenses (🤝 Splits): equal or custom-amount splits with named participants, per-person
   who-owes-whom balances, and settlements. Ticking “Split this expense” while
   adding an expense records only your share as spending and creates the split
   for the full total

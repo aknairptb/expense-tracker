@@ -48,7 +48,7 @@ type ConfirmState = {
 const PAGE_SIZE = 10;
 const DEMO_EXPENSES_KEY = "chilav-book-demo-expenses";
 const DEMO_SETTINGS_KEY = "chilav-book-demo-settings";
-const DEMO_SPLITS_KEY = "chilav-book-demo-splits-v2";
+const DEMO_SPLITS_KEY = "chilav-book-demo-splits-v3";
 const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements-v2";
 
 const NAV: Array<{ id: View; label: string; short: string; icon: string }> = [
@@ -118,17 +118,19 @@ function demoSeed(): Expense[] {
 
 function demoSeedSplits(): Split[] {
   const today = todayISO();
-  const rows: Array<[number, string, number, string, string[]]> = [
-    [4, "Dinner with friends", 1500, "me", ["Meera", "Vmeeranav"]],
-    [2, "Cab to the airport", 900, "Vmeeranav", ["Vmeeranav", "Meera"]],
-    [9, "Movie tickets", 600, "Meera", ["Meera"]],
+  const rows: Array<[number, string, number, string, string[], number[] | null]> = [
+    // Custom split: my share, then Meera's and Arun's.
+    [4, "Dinner with friends", 1500, "me", ["Meera", "Arun"], [500, 600, 400]],
+    [2, "Cab to the airport", 900, "Arun", ["Arun", "Meera"], null],
+    [9, "Movie tickets", 600, "Meera", ["Meera"], null],
   ];
-  return rows.map(([daysAgo, title, totalAmount, paidBy, participants], index) => ({
+  return rows.map(([daysAgo, title, totalAmount, paidBy, participants, shares], index) => ({
     id: `demo-split-${index + 1}`,
     title,
     totalAmount,
     paidBy,
     participants,
+    shares,
     date: addDays(today, -daysAgo),
     expenseId: null,
     createdAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
@@ -489,6 +491,7 @@ export default function ExpenseApp() {
             totalAmount: input.totalAmount,
             paidBy: input.paidBy,
             participants: input.participants,
+            shares: input.shares ?? null,
             date: input.date,
             expenseId: input.expenseId || null,
             createdAt: new Date().toISOString(),
@@ -1128,7 +1131,7 @@ export default function ExpenseApp() {
                           id="split-participants"
                           className="input"
                           type="text"
-                          placeholder="Meera, Vmeeranav"
+                          placeholder="Meera, Arun"
                           value={splitParticipantsText}
                           onChange={(event) => setSplitParticipantsText(event.target.value)}
                         />
@@ -1524,6 +1527,8 @@ function SplitsView(props: {
   const [splitDate, setSplitDate] = useState(todayISO());
   const [participantsText, setParticipantsText] = useState("");
   const [paidBy, setPaidBy] = useState("me");
+  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
+  const [customShares, setCustomShares] = useState<string[]>([]);
   const [formError, setFormError] = useState("");
   const [settling, setSettling] = useState<PersonBalance | null>(null);
   const [settleAmount, setSettleAmount] = useState("");
@@ -1536,6 +1541,42 @@ function SplitsView(props: {
   );
   const effectivePaidBy =
     paidBy === "me" || participants.includes(paidBy) ? paidBy : "me";
+  const totalAmount = Number(total) || 0;
+  const people = ["You", ...participants];
+  const customValues = people.map((_, index) => customShares[index] ?? "");
+  const allocatedPaise = customValues.reduce((sum, value) => {
+    const amount = Number(value);
+    return sum + (Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : 0);
+  }, 0);
+  const remainingPaise = Math.round(totalAmount * 100) - allocatedPaise;
+  const customReady =
+    totalAmount > 0 &&
+    participants.length > 0 &&
+    remainingPaise === 0 &&
+    customValues.every((value) => value.trim() !== "" && Number(value) >= 0);
+
+  function switchSplitMode(mode: "equal" | "custom") {
+    if (mode === "custom" && splitMode !== "custom") {
+      // Prefill with equal shares, keeping any amounts already typed.
+      const equal = equalShares(totalAmount, participants.length + 1);
+      setCustomShares((current) =>
+        people.map((_, index) =>
+          current[index] !== undefined && current[index] !== ""
+            ? current[index]
+            : String(equal[index] ?? 0),
+        ),
+      );
+    }
+    setSplitMode(mode);
+  }
+
+  function setCustomShare(index: number, value: string) {
+    setCustomShares((current) => {
+      const next = people.map((_, i) => current[i] ?? "");
+      next[index] = value;
+      return next;
+    });
+  }
   const owedToMe = props.balances
     .filter((balance) => balance.net > 0)
     .reduce((sum, balance) => sum + balance.net, 0);
@@ -1551,6 +1592,8 @@ function SplitsView(props: {
       totalAmount: Number(total),
       paidBy: effectivePaidBy,
       participants,
+      shares:
+        splitMode === "custom" ? customValues.map((value) => Number(value)) : null,
       date: splitDate,
     });
     if (!validated.ok) {
@@ -1563,6 +1606,8 @@ function SplitsView(props: {
       setTotal("");
       setParticipantsText("");
       setPaidBy("me");
+      setSplitMode("equal");
+      setCustomShares([]);
       setSplitDate(todayISO());
     }
   }
@@ -1641,7 +1686,7 @@ function SplitsView(props: {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
         <section className="card h-fit p-5 sm:p-7">
           <h2 className="text-[1.65rem] font-semibold tracking-tight">🤝 Who Owes Whom</h2>
-          <p className="mt-1 text-sm text-[#b8b2a7]">Equal splits, netted per person.</p>
+          <p className="mt-1 text-sm text-[#b8b2a7]">Equal or custom splits, netted per person.</p>
           <div className="mt-4 divide-y divide-[#232328]">
             {props.balances.length ? (
               props.balances.map((balance) => (
@@ -1714,7 +1759,7 @@ function SplitsView(props: {
 
         <section className="card h-fit p-5 sm:p-7">
           <h2 className="text-[1.65rem] font-semibold tracking-tight">Add a Split</h2>
-          <p className="mt-1 text-sm text-[#b8b2a7]">Split equally, including you.</p>
+          <p className="mt-1 text-sm text-[#b8b2a7]">Split equally or by custom amounts, including you.</p>
           <form onSubmit={submitSplit} className="mt-6 space-y-5">
             <div>
               <label className="label" htmlFor="new-split-title">Title</label>
@@ -1768,7 +1813,7 @@ function SplitsView(props: {
                 id="new-split-participants"
                 className="input"
                 type="text"
-                placeholder="Meera, Vmeeranav"
+                placeholder="Meera, Arun"
                 value={participantsText}
                 onChange={(event) => setParticipantsText(event.target.value)}
               />
@@ -1787,17 +1832,87 @@ function SplitsView(props: {
                 ))}
               </select>
             </div>
-            {participants.length > 0 && Number(total) > 0 && (
+            <div>
+              <span className="label">Split type</span>
+              <div className="segmented grid w-full grid-cols-2" role="group" aria-label="Split type">
+                <button
+                  type="button"
+                  className={splitMode === "equal" ? "active" : ""}
+                  aria-pressed={splitMode === "equal"}
+                  onClick={() => switchSplitMode("equal")}
+                >
+                  Equal
+                </button>
+                <button
+                  type="button"
+                  className={splitMode === "custom" ? "active" : ""}
+                  aria-pressed={splitMode === "custom"}
+                  onClick={() => switchSplitMode("custom")}
+                >
+                  Custom
+                </button>
+              </div>
+            </div>
+            {splitMode === "equal" && participants.length > 0 && totalAmount > 0 && (
               <p className="text-sm leading-6 text-[#b8b2a7]">
                 Each person&apos;s share:{" "}
                 {formatMoney(
-                  equalShares(Number(total), participants.length + 1)[0],
+                  equalShares(totalAmount, participants.length + 1)[0],
                   props.currency,
                 )}
               </p>
             )}
+            {splitMode === "custom" && (
+              <div className="space-y-3">
+                {people.map((person, index) => (
+                  <div key={`${person}-${index}`} className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#332a1a] font-semibold text-[#e3c98a]">
+                      {person.slice(0, 1).toUpperCase()}
+                    </div>
+                    <span className="min-w-0 flex-1 truncate font-medium">{person}</span>
+                    <div className="relative w-32 shrink-0">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#b8b2a7]">
+                        {props.currency}
+                      </span>
+                      <input
+                        className="input amount !min-h-[2.75rem] !pl-8 text-right"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        placeholder="0"
+                        aria-label={`${person} share amount`}
+                        value={customValues[index]}
+                        onChange={(event) => setCustomShare(index, event.target.value)}
+                      />
+                    </div>
+                  </div>
+                ))}
+                {participants.length === 0 ? (
+                  <p className="text-sm text-[#b8b2a7]">
+                    Add participant names above to set their amounts.
+                  </p>
+                ) : totalAmount <= 0 ? (
+                  <p className="text-sm text-[#b8b2a7]">Enter the total amount first.</p>
+                ) : remainingPaise === 0 ? (
+                  <p className="text-sm font-medium text-[#6fce9f]">Fully allocated ✓</p>
+                ) : remainingPaise > 0 ? (
+                  <p className="text-sm font-medium text-[#eda45c]">
+                    {formatMoney(remainingPaise / 100, props.currency)} left to allocate
+                  </p>
+                ) : (
+                  <p className="text-sm font-medium text-[#eda45c]">
+                    {formatMoney(Math.abs(remainingPaise) / 100, props.currency)} over the total
+                  </p>
+                )}
+              </div>
+            )}
             {formError && <p className="text-sm text-[#f08a80]">{formError}</p>}
-            <button type="submit" className="btn-primary w-full py-3.5" disabled={props.busy}>
+            <button
+              type="submit"
+              className="btn-primary w-full py-3.5"
+              disabled={props.busy || (splitMode === "custom" && !customReady)}
+            >
               {props.busy ? "Adding…" : "Add Split"}
             </button>
           </form>
@@ -1812,19 +1927,36 @@ function SplitsView(props: {
         <div className="mt-4 divide-y divide-[#232328]">
           {props.splits.length ? (
             props.splits.map((split) => {
+              const isCustom =
+                Array.isArray(split.shares) &&
+                split.shares.length === split.participants.length + 1;
               const share = equalShares(split.totalAmount, split.participants.length + 1)[0];
+              const breakdown = isCustom
+                ? ["You", ...split.participants]
+                    .map(
+                      (person, index) =>
+                        `${person} ${formatMoney(split.shares![index], props.currency)}`,
+                    )
+                    .join(" · ")
+                : `${formatMoney(share, props.currency)} each`;
               return (
                 <article key={split.id} className="flex items-center gap-3 py-4 sm:gap-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332a1a] text-lg">
                     🤝
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{split.title}</p>
+                    <p className="flex items-center gap-2 font-medium">
+                      <span className="truncate">{split.title}</span>
+                      {isCustom && (
+                        <span className="shrink-0 rounded-full border border-[#4a4232] bg-[#332a1a] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#e3c98a]">
+                          Custom
+                        </span>
+                      )}
+                    </p>
                     <p className="mt-0.5 truncate text-sm text-[#b8b2a7]">
                       {formatDate(split.date)} · Paid by{" "}
                       {split.paidBy === "me" ? "you" : split.paidBy} · With{" "}
-                      {split.participants.join(", ")} ·{" "}
-                      {formatMoney(share, props.currency)} each
+                      {split.participants.join(", ")} · {breakdown}
                     </p>
                   </div>
                   <strong className="shrink-0 amount font-medium">
