@@ -832,7 +832,7 @@ export default function ExpenseApp() {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#d4b47a]/35 bg-[#2a2113] text-[1.65rem] font-semibold tracking-tight text-[#e3c98a] shadow-lg">
             ₹
           </div>
-          <h1 className="text-[1.65rem] font-semibold tracking-tight">Chilav Book</h1>
+          <h1 className="font-display text-3xl font-semibold">Chilav Book</h1>
           <p className="mt-2 text-sm text-[#b8b2a7]">Opening your ledger…</p>
         </div>
       </main>
@@ -846,7 +846,7 @@ export default function ExpenseApp() {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#d4b47a]/35 bg-[#2a2113] text-[1.65rem] font-semibold tracking-tight text-[#e3c98a] shadow-lg">
             ₹
           </div>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight">Chilav Book</h1>
+          <h1 className="font-display text-4xl font-semibold tracking-tight">Chilav Book</h1>
           <p className="mt-3 text-[#b8b2a7]">Track your expenses. Own your finances.</p>
 
           {!configured && (
@@ -1914,11 +1914,11 @@ function Brand({ compact = false }: { compact?: boolean }) {
       </div>
       {!compact && (
         <div>
-          <p className="text-xl font-semibold tracking-tight leading-none">Chilav Book</p>
+          <p className="font-display text-[1.35rem] font-semibold leading-none">Chilav Book</p>
           <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#a39d92]">Personal ledger</p>
         </div>
       )}
-      {compact && <p className="font-display text-xl font-extrabold tracking-tight">Chilav Book</p>}
+      {compact && <p className="font-display text-[1.35rem] font-semibold tracking-tight">Chilav Book</p>}
     </div>
   );
 }
@@ -2024,7 +2024,7 @@ function Dashboard(props: {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#cbb98f]">
               Spent this month
             </p>
-            <p className="amount font-display mt-2 text-5xl font-extrabold tracking-tight sm:text-6xl">
+            <p className="amount font-display mt-2 text-5xl font-medium tracking-tight sm:text-6xl">
               {formatMoney(props.monthTotal, props.currency)}
             </p>
           </div>
