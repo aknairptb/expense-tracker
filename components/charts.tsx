@@ -1,13 +1,31 @@
 "use client";
 
 import {
-  CATEGORY_COLORS,
   categoryName,
   dailyTotals,
   formatMoney,
   monthlyTotals,
   type Expense,
 } from "@/lib/core";
+
+const PALETTE = [
+  "#d4b47a",
+  "#6fce9f",
+  "#8fb0d8",
+  "#e09a76",
+  "#b79fd4",
+  "#e3c98a",
+  "#7fc4c0",
+  "#d48ba0",
+  "#a9bd7a",
+  "#9fb0c4",
+  "#e5b06e",
+  "#b8b2a7",
+];
+
+function paletteColor(index: number): string {
+  return PALETTE[index % PALETTE.length];
+}
 
 export function TrendChart({
   expenses,
@@ -39,22 +57,22 @@ export function TrendChart({
           const y = height - padding - ratio * (height - padding * 2);
           return (
             <g key={ratio}>
-              <line x1={padding} x2={width - padding} y1={y} y2={y} stroke="rgba(255,255,255,.06)" />
-              <text x={padding} y={y - 5} fill="#6f6c67" fontSize="11">
+              <line x1={padding} x2={width - padding} y1={y} y2={y} stroke="#2a2a30" />
+              <text x={padding} y={y - 5} fill="#a39d92" fontSize="11">
                 {formatMoney(max * ratio, currency)}
               </text>
             </g>
           );
         })}
-        <polygon points={area} fill="rgba(201,169,110,.14)" />
-        <polyline points={line} fill="none" stroke="#c9a96e" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <polygon points={area} fill="rgba(212,180,122,.16)" />
+        <polyline points={line} fill="none" stroke="#d4b47a" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {points.map((point) => (
-          <circle key={point.date} cx={point.x} cy={point.y} r={days > 30 ? 2 : 3.5} fill="#0e0e0f" stroke="#d4b47a" strokeWidth="2">
+          <circle key={point.date} cx={point.x} cy={point.y} r={days > 30 ? 2 : 3.5} fill="#1a1a1d" stroke="#d4b47a" strokeWidth="2">
             <title>{`${point.label}: ${formatMoney(point.amount, currency)}`}</title>
           </circle>
         ))}
       </svg>
-      <div className="flex justify-between text-xs text-[#6f6c67]">
+      <div className="flex justify-between text-xs text-[#a39d92]">
         {data
           .filter((_, index) => index % labelEvery === 0 || index === data.length - 1)
           .map((point) => (
@@ -74,14 +92,14 @@ export function DonutChart({
 }) {
   const total = totals.reduce((sum, item) => sum + item.amount, 0);
   if (!total) {
-    return <p className="py-16 text-center text-sm text-[#9c9893]">No data this month</p>;
+    return <p className="py-16 text-center text-sm text-[#b8b2a7]">No data this month</p>;
   }
 
   let cursor = 0;
-  const segments = totals.map((item) => {
+  const segments = totals.map((item, index) => {
     const start = cursor;
     cursor += (item.amount / total) * 360;
-    return `${CATEGORY_COLORS[item.category] || "#8a877f"} ${start}deg ${cursor}deg`;
+    return `${paletteColor(index)} ${start}deg ${cursor}deg`;
   });
 
   return (
@@ -92,22 +110,22 @@ export function DonutChart({
         role="img"
         aria-label="Spending by category"
       >
-        <div className="absolute inset-[24%] flex flex-col items-center justify-center rounded-full bg-[#1b1b1e] text-center shadow-inner">
-          <span className="text-xs uppercase tracking-[0.18em] text-[#9c9893]">This month</span>
-          <strong className="mt-1 font-mono text-xl">{formatMoney(total, currency)}</strong>
+        <div className="absolute inset-[24%] flex flex-col items-center justify-center rounded-full bg-[#1a1a1d] text-center shadow-[inset_0_0_0_1px_#2a2a30]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#a39d92]">This month</span>
+          <strong className="amount mt-1 text-xl font-semibold">{formatMoney(total, currency)}</strong>
         </div>
       </div>
       <div className="grid w-full gap-2 text-sm">
-        {totals.slice(0, 6).map((item) => (
+        {totals.slice(0, 6).map((item, index) => (
           <div key={item.category} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-[#d8d3ca]">
+            <span className="flex min-w-0 items-center gap-2 text-[#d6d0c4]">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: CATEGORY_COLORS[item.category] || "#8a877f" }}
+                style={{ background: paletteColor(index) }}
               />
               <span className="truncate">{categoryName(item.category)}</span>
             </span>
-            <span className="font-mono text-[#9c9893]">
+            <span className="amount text-[#b8b2a7]">
               {((item.amount / total) * 100).toFixed(0)}%
             </span>
           </div>
@@ -124,15 +142,15 @@ export function MonthlyBars({ expenses, currency }: { expenses: Expense[]; curre
     <div className="flex h-64 items-end gap-3 sm:gap-5" role="img" aria-label="Monthly spending comparison">
       {data.map((month) => (
         <div key={month.key} className="flex h-full flex-1 flex-col justify-end gap-2 text-center">
-          <span className="font-mono text-xs text-[#9c9893]">{formatMoney(month.amount, currency)}</span>
-          <div className="flex flex-1 items-end rounded-t-xl bg-white/[0.025]">
+          <span className="amount text-xs text-[#b8b2a7]">{formatMoney(month.amount, currency)}</span>
+          <div className="flex flex-1 items-end rounded-t-xl bg-[#222227]">
             <div
-              className="w-full rounded-t-xl bg-gradient-to-t from-[#8a6d3b] to-[#d4b47a] transition-all duration-500"
+              className="w-full rounded-t-xl bg-gradient-to-t from-[#b98a2f] to-[#e3c98a] transition-all duration-500"
               style={{ height: `${Math.max((month.amount / max) * 100, month.amount ? 4 : 1)}%` }}
               title={`${month.label}: ${formatMoney(month.amount, currency)}`}
             />
           </div>
-          <span className="text-xs text-[#9c9893]">{month.label}</span>
+          <span className="text-xs font-medium text-[#b8b2a7]">{month.label}</span>
         </div>
       ))}
     </div>
@@ -147,23 +165,23 @@ export function CategoryBars({
   currency: string;
 }) {
   if (!totals.length) {
-    return <p className="py-10 text-center text-sm text-[#9c9893]">No data this month</p>;
+    return <p className="py-10 text-center text-sm text-[#b8b2a7]">No data this month</p>;
   }
   const max = totals[0].amount || 1;
   return (
     <div className="space-y-4">
-      {totals.map((item) => (
+      {totals.map((item, index) => (
         <div key={item.category}>
           <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
             <span>{item.category}</span>
-            <span className="font-mono text-[#d8d3ca]">{formatMoney(item.amount, currency)}</span>
+            <span className="amount font-medium text-[#f5f1e8]">{formatMoney(item.amount, currency)}</span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="h-2.5 overflow-hidden rounded-full bg-[#26262b]">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
                 width: `${(item.amount / max) * 100}%`,
-                background: CATEGORY_COLORS[item.category] || "#8a877f",
+                background: paletteColor(index),
               }}
             />
           </div>
@@ -187,13 +205,13 @@ export function Heatmap({ expenses, currency }: { expenses: Expense[]; currency:
             style={{
               background:
                 day.amount === 0
-                  ? "rgba(255,255,255,.045)"
-                  : `rgba(201,169,110,${0.22 + (day.amount / max) * 0.78})`,
+                  ? "#26262b"
+                  : `rgba(212,180,122,${0.25 + (day.amount / max) * 0.75})`,
             }}
           />
         ))}
       </div>
-      <div className="mt-3 flex items-center justify-between text-xs text-[#6f6c67]">
+      <div className="mt-3 flex items-center justify-between text-xs text-[#a39d92]">
         <span>90 days ago</span>
         <span>Less → more spending</span>
         <span>Today</span>

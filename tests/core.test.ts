@@ -155,9 +155,9 @@ describe("split shares", () => {
   });
 
   it("parses participant lists with trimming and de-duplication", () => {
-    expect(parseParticipants(" Aish, Vaishnav ,aish,, Sougandh ")).toEqual([
-      "Aish",
-      "Vaishnav",
+    expect(parseParticipants(" Meera, Vmeeranav ,meera,, Sougandh ")).toEqual([
+      "Meera",
+      "Vmeeranav",
       "Sougandh",
     ]);
     expect(parseParticipants("")).toEqual([]);
@@ -170,7 +170,7 @@ function split(partial: Partial<Split>): Split {
     title: "Dinner",
     totalAmount: 900,
     paidBy: "me",
-    participants: ["Aish", "Vaishnav"],
+    participants: ["Meera", "Vmeeranav"],
     date: "2026-12-29",
     expenseId: null,
     createdAt: "2026-12-29T10:00:00.000Z",
@@ -181,7 +181,7 @@ function split(partial: Partial<Split>): Split {
 function settlement(partial: Partial<Settlement>): Settlement {
   return {
     id: "1",
-    person: "Aish",
+    person: "Meera",
     amount: 100,
     direction: "received",
     date: "2026-12-29",
@@ -193,14 +193,14 @@ function settlement(partial: Partial<Settlement>): Settlement {
 describe("split balances", () => {
   it("participants owe me their shares when I paid", () => {
     expect(computeBalances([split({})], [])).toEqual([
-      { person: "Aish", net: 300 },
-      { person: "Vaishnav", net: 300 },
+      { person: "Meera", net: 300 },
+      { person: "Vmeeranav", net: 300 },
     ]);
   });
 
   it("I owe the payer my share when someone else paid", () => {
-    expect(computeBalances([split({ paidBy: "Vaishnav" })], [])).toEqual([
-      { person: "Vaishnav", net: -300 },
+    expect(computeBalances([split({ paidBy: "Vmeeranav" })], [])).toEqual([
+      { person: "Vmeeranav", net: -300 },
     ]);
   });
 
@@ -208,45 +208,45 @@ describe("split balances", () => {
     const balances = computeBalances(
       [
         split({ id: "1", totalAmount: 1500 }),
-        split({ id: "2", totalAmount: 600, paidBy: "Aish", participants: ["Aish"] }),
-        split({ id: "3", totalAmount: 900, paidBy: "Vaishnav" }),
+        split({ id: "2", totalAmount: 600, paidBy: "Meera", participants: ["Meera"] }),
+        split({ id: "3", totalAmount: 900, paidBy: "Vmeeranav" }),
       ],
       [],
     );
     expect(balances).toEqual([
-      { person: "Aish", net: 200 },
-      { person: "Vaishnav", net: 200 },
+      { person: "Meera", net: 200 },
+      { person: "Vmeeranav", net: 200 },
     ]);
   });
 
   it("received settlements reduce what a person owes me", () => {
     expect(computeBalances([split({})], [settlement({ amount: 300 })])).toEqual([
-      { person: "Vaishnav", net: 300 },
+      { person: "Vmeeranav", net: 300 },
     ]);
     expect(computeBalances([split({})], [settlement({ amount: 120 })])).toEqual([
-      { person: "Vaishnav", net: 300 },
-      { person: "Aish", net: 180 },
+      { person: "Vmeeranav", net: 300 },
+      { person: "Meera", net: 180 },
     ]);
   });
 
   it("paid settlements reduce what I owe a person", () => {
-    const owed = split({ paidBy: "Aish", participants: ["Aish"], totalAmount: 600 });
+    const owed = split({ paidBy: "Meera", participants: ["Meera"], totalAmount: 600 });
     expect(
       computeBalances([owed], [settlement({ direction: "paid", amount: 300 })]),
     ).toEqual([]);
     expect(
       computeBalances([owed], [settlement({ direction: "paid", amount: 100 })]),
-    ).toEqual([{ person: "Aish", net: -200 }]);
+    ).toEqual([{ person: "Meera", net: -200 }]);
   });
 
   it("sorts by absolute balance and drops settled people", () => {
     const balances = computeBalances(
-      [split({ totalAmount: 300 }), split({ id: "2", paidBy: "Vaishnav", totalAmount: 3000 })],
+      [split({ totalAmount: 300 }), split({ id: "2", paidBy: "Vmeeranav", totalAmount: 3000 })],
       [],
     );
     expect(balances).toEqual([
-      { person: "Vaishnav", net: -900 },
-      { person: "Aish", net: 100 },
+      { person: "Vmeeranav", net: -900 },
+      { person: "Meera", net: 100 },
     ]);
   });
 });
@@ -256,7 +256,7 @@ describe("split validation", () => {
     title: "Dinner",
     totalAmount: 900,
     paidBy: "me",
-    participants: ["Aish", "Vaishnav"],
+    participants: ["Meera", "Vmeeranav"],
     date: "2026-12-29",
   };
 
@@ -268,7 +268,7 @@ describe("split validation", () => {
       expect(result.value.totalAmount).toBe(900.01);
       expect(result.value.expenseId).toBeNull();
     }
-    expect(validateSplitInput({ ...valid, paidBy: "Aish" }).ok).toBe(true);
+    expect(validateSplitInput({ ...valid, paidBy: "Meera" }).ok).toBe(true);
   });
 
   it("rejects bad splits", () => {
@@ -282,7 +282,7 @@ describe("split validation", () => {
         participants: Array.from({ length: 21 }, (_, i) => `Person ${i}`),
       }).ok,
     ).toBe(false);
-    expect(validateSplitInput({ ...valid, participants: ["Aish", "aish"] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, participants: ["Meera", "meera"] }).ok).toBe(false);
     expect(validateSplitInput({ ...valid, participants: ["me"] }).ok).toBe(false);
     expect(validateSplitInput({ ...valid, participants: ["x".repeat(41)] }).ok).toBe(false);
     expect(validateSplitInput({ ...valid, paidBy: "Sougandh" }).ok).toBe(false);
@@ -293,7 +293,7 @@ describe("split validation", () => {
   it("validates settlements", () => {
     expect(
       validateSettlementInput({
-        person: " Aish ",
+        person: " Meera ",
         amount: 200,
         direction: "received",
         date: "2026-12-29",
@@ -304,19 +304,19 @@ describe("split validation", () => {
         .ok,
     ).toBe(false);
     expect(
-      validateSettlementInput({ person: "Aish", amount: 0, direction: "paid", date: "2026-12-29" })
+      validateSettlementInput({ person: "Meera", amount: 0, direction: "paid", date: "2026-12-29" })
         .ok,
     ).toBe(false);
     expect(
       validateSettlementInput({
-        person: "Aish",
+        person: "Meera",
         amount: 200,
         direction: "sideways",
         date: "2026-12-29",
       }).ok,
     ).toBe(false);
     expect(
-      validateSettlementInput({ person: "Aish", amount: 200, direction: "paid", date: "29-12-2026" })
+      validateSettlementInput({ person: "Meera", amount: 200, direction: "paid", date: "29-12-2026" })
         .ok,
     ).toBe(false);
   });

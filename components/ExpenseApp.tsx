@@ -48,8 +48,8 @@ type ConfirmState = {
 const PAGE_SIZE = 10;
 const DEMO_EXPENSES_KEY = "chilav-book-demo-expenses";
 const DEMO_SETTINGS_KEY = "chilav-book-demo-settings";
-const DEMO_SPLITS_KEY = "chilav-book-demo-splits";
-const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements";
+const DEMO_SPLITS_KEY = "chilav-book-demo-splits-v2";
+const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements-v2";
 
 const NAV: Array<{ id: View; label: string; short: string; icon: string }> = [
   { id: "dashboard", label: "Dashboard", short: "Home", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
@@ -119,9 +119,9 @@ function demoSeed(): Expense[] {
 function demoSeedSplits(): Split[] {
   const today = todayISO();
   const rows: Array<[number, string, number, string, string[]]> = [
-    [4, "Dinner with friends", 1500, "me", ["Aish", "Vaishnav"]],
-    [2, "Cab to the airport", 900, "Vaishnav", ["Vaishnav", "Aish"]],
-    [9, "Movie tickets", 600, "Aish", ["Aish"]],
+    [4, "Dinner with friends", 1500, "me", ["Meera", "Vmeeranav"]],
+    [2, "Cab to the airport", 900, "Vmeeranav", ["Vmeeranav", "Meera"]],
+    [9, "Movie tickets", 600, "Meera", ["Meera"]],
   ];
   return rows.map(([daysAgo, title, totalAmount, paidBy, participants], index) => ({
     id: `demo-split-${index + 1}`,
@@ -140,7 +140,7 @@ function demoSeedSettlements(): Settlement[] {
   return [
     {
       id: "demo-settlement-1",
-      person: "Aish",
+      person: "Meera",
       amount: 100,
       direction: "received",
       date: addDays(today, -1),
@@ -172,6 +172,10 @@ export default function ExpenseApp() {
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [view, setView] = useState<View>("dashboard");
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [view]);
   const [trendDays, setTrendDays] = useState(7);
   const [loadingData, setLoadingData] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -825,11 +829,11 @@ export default function ExpenseApp() {
     return (
       <main className="flex min-h-screen items-center justify-center px-6">
         <div className="text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#c9a96e]/35 bg-[#c9a96e]/12 font-display text-3xl italic text-[#d4b47a]">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#d4b47a]/35 bg-[#2a2113] text-[1.65rem] font-semibold tracking-tight text-[#e3c98a] shadow-lg">
             ₹
           </div>
-          <h1 className="font-display text-3xl italic">Chilav Book</h1>
-          <p className="mt-2 text-sm text-[#9c9893]">Opening your ledger…</p>
+          <h1 className="text-[1.65rem] font-semibold tracking-tight">Chilav Book</h1>
+          <p className="mt-2 text-sm text-[#b8b2a7]">Opening your ledger…</p>
         </div>
       </main>
     );
@@ -837,16 +841,16 @@ export default function ExpenseApp() {
 
   if (mode === "auth") {
     return (
-      <main className="flex min-h-screen items-center justify-center px-5 py-10">
+      <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_50%_-10%,rgba(212,180,122,0.16),transparent_55%)] px-5 py-10">
         <section className="card modal-in w-full max-w-md p-7 text-center sm:p-9">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#c9a96e]/35 bg-[#c9a96e]/12 font-display text-3xl italic text-[#d4b47a]">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-[#d4b47a]/35 bg-[#2a2113] text-[1.65rem] font-semibold tracking-tight text-[#e3c98a] shadow-lg">
             ₹
           </div>
-          <h1 className="font-display text-4xl italic">Chilav Book</h1>
-          <p className="mt-3 text-[#9c9893]">Track your expenses. Own your finances.</p>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight">Chilav Book</h1>
+          <p className="mt-3 text-[#b8b2a7]">Track your expenses. Own your finances.</p>
 
           {!configured && (
-            <div className="mt-6 rounded-2xl border border-[#d4885a]/35 bg-[#d4885a]/10 p-4 text-left text-sm text-[#e8c7ae]">
+            <div className="mt-6 rounded-2xl border border-[#5a4630] bg-[#38271a] p-4 text-left text-sm text-[#f0c08a]">
               Supabase environment variables are not configured in this deployment yet. The demo
               works fully in your browser.
             </div>
@@ -858,16 +862,16 @@ export default function ExpenseApp() {
             disabled={!configured}
             className="btn-secondary mt-7 w-full py-3.5"
           >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white font-bold text-[#4285f4]">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#2a2a30] bg-white font-bold text-[#4285f4]">
               G
             </span>
             Continue with Google
           </button>
-          <button type="button" onClick={startDemo} className="btn-primary mt-3 w-full py-3.5">
+          <button type="button" onClick={startDemo} className="btn-primary btn-gold mt-3 w-full py-3.5">
             Try demo
           </button>
-          {authError && <p className="mt-4 text-sm text-[#e06060]">{authError}</p>}
-          <p className="mt-6 text-xs leading-5 text-[#6f6c67]">
+          {authError && <p className="mt-4 text-sm text-[#f08a80]">{authError}</p>}
+          <p className="mt-6 text-xs leading-5 text-[#a39d92]">
             Google sign-in keeps your existing Chilav Book data. Demo data never leaves this
             browser.
           </p>
@@ -879,7 +883,7 @@ export default function ExpenseApp() {
 
   return (
     <div className="min-h-screen lg:pl-[264px]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] border-r border-white/[0.08] bg-[#121214]/88 p-5 backdrop-blur-2xl lg:flex lg:flex-col">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] border-r border-[#2a2a30] bg-[#141416] p-5 lg:flex lg:flex-col">
         <Brand />
         <nav className="mt-9 space-y-1.5" aria-label="Main navigation">
           {NAV.map((item) => (
@@ -896,26 +900,26 @@ export default function ExpenseApp() {
         </nav>
 
         <div className="mt-auto space-y-4">
-          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.035] p-4">
+          <div className="rounded-2xl border border-[#2a2a30] bg-[#141416] p-4">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-[#9c9893]">Monthly budget</span>
-              <strong className="font-mono">
+              <span className="text-[#b8b2a7]">Monthly budget</span>
+              <strong className="amount">
                 {settings.budget ? formatMoney(settings.budget, currency) : "Not set"}
               </strong>
             </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.07]">
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#232328]">
               <div
                 className={`h-full rounded-full transition-all ${
                   budgetPct > 90
-                    ? "bg-[#e06060]"
+                    ? "bg-[#e0655c]"
                     : budgetPct > 70
-                      ? "bg-[#d4885a]"
-                      : "bg-gradient-to-r from-[#c9a96e] to-[#4caf89]"
+                      ? "bg-[#eda45c]"
+                      : "bg-gradient-to-r from-[#d4b47a] to-[#5fc98e]"
                 }`}
                 style={{ width: `${Math.min(budgetPct, 100)}%` }}
               />
             </div>
-            <p className="mt-2 text-xs text-[#9c9893]">
+            <p className="mt-2 text-xs text-[#b8b2a7]">
               {formatMoney(monthTotal, currency)} spent this month
             </p>
           </div>
@@ -928,18 +932,18 @@ export default function ExpenseApp() {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 border-b border-white/[0.07] bg-[#0e0e0f]/82 backdrop-blur-2xl">
+      <header className="sticky top-0 z-20 border-b border-[#2a2a30] bg-[#0e0e10]/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <div className="lg:hidden">
             <Brand compact />
           </div>
           <div className="hidden min-w-0 flex-1 lg:block">
             <h1 className="truncate text-2xl font-semibold tracking-tight">{pageTitle}</h1>
-            <p className="text-sm text-[#9c9893]">{headerDate}</p>
+            <p className="text-sm text-[#b8b2a7]">{headerDate}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             {mode === "demo" && (
-              <span className="hidden rounded-full border border-[#c9a96e]/35 bg-[#c9a96e]/12 px-3 py-1.5 text-xs font-semibold text-[#d4b47a] sm:inline-flex">
+              <span className="hidden rounded-full border border-[#4a4232] bg-[#332a1a] px-3 py-1.5 text-xs font-semibold text-[#e3c98a] sm:inline-flex">
                 Demo mode
               </span>
             )}
@@ -977,13 +981,13 @@ export default function ExpenseApp() {
         </div>
         <div className="px-4 pb-3 lg:hidden">
           <h1 className="text-xl font-semibold">{pageTitle}</h1>
-          <p className="text-xs text-[#9c9893]">{headerDate}</p>
+          <p className="text-xs text-[#b8b2a7]">{headerDate}</p>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-28 sm:px-6 lg:px-8 lg:pb-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-32 sm:px-6 lg:px-10 lg:py-9 lg:pb-12">
         {loadError && (
-          <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#e06060]/35 bg-[#e06060]/10 p-4 text-sm text-[#f0c2c2] sm:flex-row sm:items-center sm:justify-between">
+          <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#5c322e] bg-[#3a1f1d] p-4 text-sm text-[#f5a49c] sm:flex-row sm:items-center sm:justify-between">
             <span>{loadError}</span>
             {session && (
               <button type="button" className="btn-secondary shrink-0" onClick={() => loadData(session)}>
@@ -994,7 +998,7 @@ export default function ExpenseApp() {
         )}
 
         {loadingData ? (
-          <div className="card p-10 text-center text-[#9c9893]">Loading your expenses…</div>
+          <div className="card p-10 text-center text-[#b8b2a7]">Loading your expenses…</div>
         ) : view === "dashboard" ? (
           <Dashboard
             expenses={expenses}
@@ -1018,17 +1022,17 @@ export default function ExpenseApp() {
         ) : view === "add" ? (
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
             <section className="card p-5 sm:p-7">
-              <h2 className="font-display text-3xl italic">Add New Expense</h2>
-              <p className="mt-1 text-sm text-[#9c9893]">Small entries, clear month.</p>
+              <h2 className="text-[1.65rem] font-semibold tracking-tight">Add New Expense</h2>
+              <p className="mt-1 text-sm text-[#b8b2a7]">Small entries, clear month.</p>
               <form onSubmit={addExpense} className="mt-7 space-y-5">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div>
                     <label className="label" htmlFor="amount">Amount</label>
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{currency}</span>
+                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b8b2a7]">{currency}</span>
                       <input
                         id="amount"
-                        className="input !pl-9 font-mono text-lg"
+                        className="input !pl-9 amount text-lg"
                         type="number"
                         min="0.01"
                         step="0.01"
@@ -1053,17 +1057,20 @@ export default function ExpenseApp() {
                   </div>
                 </div>
                 <div>
-                  <label className="label" htmlFor="category">Category</label>
-                  <select
-                    id="category"
-                    className="input"
-                    value={category}
-                    onChange={(event) => setCategory(event.target.value)}
-                  >
+                  <span className="label">Category</span>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
                     {CATEGORIES.map((item) => (
-                      <option key={item} value={item}>{item}</option>
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => setCategory(item)}
+                        className={`chip ${category === item ? "active" : ""}`}
+                        aria-pressed={category === item}
+                      >
+                        {item}
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
                 <div>
                   <label className="label" htmlFor="description">Description</label>
@@ -1092,22 +1099,22 @@ export default function ExpenseApp() {
                     ))}
                   </div>
                 </div>
-                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm">
+                <label className="flex min-h-[3.5rem] cursor-pointer items-center gap-3 rounded-2xl border border-[#2a2a30] bg-[#141416] p-4 text-sm font-medium">
                   <input
                     type="checkbox"
                     checked={recurring}
                     onChange={(event) => setRecurring(event.target.checked)}
-                    className="h-4 w-4 accent-[#c9a96e]"
+                    className="h-5 w-5 shrink-0 accent-[#d4b47a]"
                   />
                   Recurring monthly expense
                 </label>
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                <div className="rounded-2xl border border-[#2a2a30] bg-[#141416] p-4">
                   <label className="flex cursor-pointer items-center gap-3 text-sm">
                     <input
                       type="checkbox"
                       checked={splitEnabled}
                       onChange={(event) => setSplitEnabled(event.target.checked)}
-                      className="h-4 w-4 accent-[#c9a96e]"
+                      className="h-5 w-5 shrink-0 accent-[#d4b47a]"
                     />
                     🤝 Split this expense
                   </label>
@@ -1121,7 +1128,7 @@ export default function ExpenseApp() {
                           id="split-participants"
                           className="input"
                           type="text"
-                          placeholder="Aish, Vaishnav"
+                          placeholder="Meera, Vmeeranav"
                           value={splitParticipantsText}
                           onChange={(event) => setSplitParticipantsText(event.target.value)}
                         />
@@ -1140,7 +1147,7 @@ export default function ExpenseApp() {
                           ))}
                         </select>
                       </div>
-                      <p className="text-sm leading-6 text-[#9c9893]">
+                      <p className="text-sm leading-6 text-[#b8b2a7]">
                         {addSplitParticipants.length && Number(amount) > 0
                           ? `Split equally between you and ${addSplitParticipants.join(", ")}. Only your share (${formatMoney(
                               equalShares(Number(amount), addSplitParticipants.length + 1)[0],
@@ -1167,8 +1174,8 @@ export default function ExpenseApp() {
           <section className="card p-5 sm:p-7">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-3xl italic">Expense History</h2>
-                <p className="mt-1 text-sm text-[#9c9893]">
+                <h2 className="text-[1.65rem] font-semibold tracking-tight">Expense History</h2>
+                <p className="mt-1 text-sm text-[#b8b2a7]">
                   {filteredExpenses.length} matching expense{filteredExpenses.length === 1 ? "" : "s"}
                 </p>
               </div>
@@ -1208,7 +1215,7 @@ export default function ExpenseApp() {
                 <option value="lowest">Lowest Amount</option>
               </select>
             </div>
-            <div className="mt-5 divide-y divide-white/[0.07]">
+            <div className="mt-5 divide-y divide-[#232328]">
               {pagedExpenses.length ? (
                 pagedExpenses.map((expense) => (
                   <ExpenseRow
@@ -1238,7 +1245,7 @@ export default function ExpenseApp() {
                 >
                   Previous
                 </button>
-                <span className="text-sm text-[#9c9893]">Page {safePage} of {totalPages}</span>
+                <span className="text-sm text-[#b8b2a7]">Page {safePage} of {totalPages}</span>
                 <button
                   type="button"
                   className="btn-secondary"
@@ -1265,17 +1272,17 @@ export default function ExpenseApp() {
         ) : (
           <div className="space-y-5">
             <section className="card p-5 sm:p-7">
-              <h2 className="font-display text-3xl italic">Monthly Comparison</h2>
-              <p className="mb-6 mt-1 text-sm text-[#9c9893]">Last six months at a glance.</p>
+              <h2 className="text-[1.65rem] font-semibold tracking-tight">Monthly Comparison</h2>
+              <p className="mb-6 mt-1 text-sm text-[#b8b2a7]">Last six months at a glance.</p>
               <MonthlyBars expenses={expenses} currency={currency} />
             </section>
-            <div className="grid gap-5 xl:grid-cols-2">
-              <section className="card p-5 sm:p-7">
-                <h2 className="mb-6 font-display text-3xl italic">Category Breakdown</h2>
+            <div className="grid items-start gap-5 xl:grid-cols-2">
+              <section className="card h-fit p-5 sm:p-7">
+                <h2 className="mb-6 text-[1.65rem] font-semibold tracking-tight">Category Breakdown</h2>
                 <CategoryBars totals={monthCategoryTotals} currency={currency} />
               </section>
-              <section className="card p-5 sm:p-7">
-                <h2 className="mb-6 font-display text-3xl italic">Daily Spending Heatmap</h2>
+              <section className="card h-fit p-5 sm:p-7">
+                <h2 className="mb-6 text-[1.65rem] font-semibold tracking-tight">Daily Spending Heatmap</h2>
                 <Heatmap expenses={expenses} currency={currency} />
               </section>
             </div>
@@ -1283,14 +1290,14 @@ export default function ExpenseApp() {
         )}
       </main>
 
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-3xl border border-white/[0.1] bg-[#161618]/92 p-1.5 shadow-2xl backdrop-blur-2xl lg:hidden" aria-label="Mobile navigation">
+      <nav className="fixed inset-x-3 bottom-3 z-30 mx-auto grid max-w-md grid-cols-5 rounded-full border border-[#2f2f35] bg-[#1c1c1f]/95 p-1.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl lg:hidden" aria-label="Mobile navigation">
         {NAV.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setView(item.id)}
-            className={`flex flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] ${
-              view === item.id ? "bg-[#c9a96e]/16 text-[#f0ede8]" : "text-[#9c9893]"
+            className={`flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium ${
+              view === item.id ? "bg-[#d4b47a] text-[#211806]" : "text-[#b8b2a7]"
             }`}
           >
             <Icon path={item.icon} className="h-5 w-5" />
@@ -1305,10 +1312,10 @@ export default function ExpenseApp() {
             <div>
               <label className="label" htmlFor="budget">Monthly Budget</label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{currencyDraft}</span>
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b8b2a7]">{currencyDraft}</span>
                 <input
                   id="budget"
-                  className="input !pl-9 font-mono"
+                  className="input !pl-9 amount"
                   type="number"
                   min="0"
                   step="0.01"
@@ -1333,9 +1340,9 @@ export default function ExpenseApp() {
                 <option value="£">£ GBP</option>
               </select>
             </div>
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+            <div className="rounded-2xl border border-[#2a2a30] bg-[#141416] p-4">
               <h3 className="font-semibold">Data Management</h3>
-              <p className="mt-1 text-sm text-[#9c9893]">
+              <p className="mt-1 text-sm text-[#b8b2a7]">
                 Export a backup, import a Chilav Book CSV, or clear this account.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -1350,7 +1357,7 @@ export default function ExpenseApp() {
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary !border-[#e06060]/40 !text-[#f0a3a3]"
+                  className="btn-secondary !border-[#5c322e] !text-[#f08a80] hover:!bg-[#3a1f1d]"
                   onClick={askClearAll}
                 >
                   Clear all
@@ -1387,7 +1394,7 @@ export default function ExpenseApp() {
                 <label className="label" htmlFor="edit-amount">Amount</label>
                 <input
                   id="edit-amount"
-                  className="input font-mono"
+                  className="input amount"
                   type="number"
                   min="0.01"
                   step="0.01"
@@ -1411,17 +1418,20 @@ export default function ExpenseApp() {
               </div>
             </div>
             <div>
-              <label className="label" htmlFor="edit-category">Category</label>
-              <select
-                id="edit-category"
-                className="input"
-                value={editing.category}
-                onChange={(event) => setEditing({ ...editing, category: event.target.value })}
-              >
+              <span className="label">Category</span>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
                 {CATEGORIES.map((item) => (
-                  <option key={item} value={item}>{item}</option>
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setEditing({ ...editing, category: item })}
+                    className={`chip ${editing.category === item ? "active" : ""}`}
+                    aria-pressed={editing.category === item}
+                  >
+                    {item}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
             <div>
               <label className="label" htmlFor="edit-description">Description</label>
@@ -1451,14 +1461,14 @@ export default function ExpenseApp() {
                 ))}
               </div>
             </div>
-            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-sm">
+            <label className="flex min-h-[3.5rem] cursor-pointer items-center gap-3 rounded-2xl border border-[#2a2a30] bg-[#141416] p-4 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={editing.recurring}
                 onChange={(event) =>
                   setEditing({ ...editing, recurring: event.target.checked })
                 }
-                className="h-4 w-4 accent-[#c9a96e]"
+                className="h-5 w-5 shrink-0 accent-[#d4b47a]"
               />
               Recurring monthly expense
             </label>
@@ -1476,14 +1486,14 @@ export default function ExpenseApp() {
 
       {confirm && (
         <Modal title={confirm.title} onClose={() => setConfirm(null)}>
-          <p className="leading-6 text-[#c9c4bb]">{confirm.message}</p>
+          <p className="leading-6 text-[#d6d0c4]">{confirm.message}</p>
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setConfirm(null)}>
               Cancel
             </button>
             <button
               type="button"
-              className="btn-primary !bg-none !bg-[#e06060] !text-white"
+              className="btn-primary !bg-[#b03a34] !text-white hover:!bg-[#c0453e]"
               onClick={runConfirm}
               disabled={busy}
             >
@@ -1583,12 +1593,29 @@ function SplitsView(props: {
   }
 
   const summary = [
-    { label: "You are owed", value: formatMoney(owedToMe, props.currency), note: "From friends" },
-    { label: "You owe", value: formatMoney(iOwe, props.currency), note: "To friends" },
+    {
+      label: "You are owed",
+      value: formatMoney(owedToMe, props.currency),
+      note: "From friends",
+      cardClass: "border-[#2c4a38] bg-[#14291c]",
+      labelClass: "text-[#6fce9f]",
+      valueClass: "text-[#8fe0b4]",
+    },
+    {
+      label: "You owe",
+      value: formatMoney(iOwe, props.currency),
+      note: "To friends",
+      cardClass: "border-[#5c322e] bg-[#2e1a18]",
+      labelClass: "text-[#f08a80]",
+      valueClass: "text-[#f5a49c]",
+    },
     {
       label: "Net balance",
       value: `${net < 0 ? "−" : ""}${formatMoney(Math.abs(net), props.currency)}`,
       note: net > 0 ? "In your favour" : net < 0 ? "You are behind" : "All settled",
+      cardClass: "border-[#d4b47a]/35 bg-[linear-gradient(135deg,#2e2413,#1c1710)] text-[#f5f1e8]",
+      labelClass: "text-[#cbb98f]",
+      valueClass: "text-[#f5f1e8]",
     },
   ];
 
@@ -1596,28 +1623,35 @@ function SplitsView(props: {
     <div className="space-y-5">
       <section className="grid gap-4 sm:grid-cols-3">
         {summary.map((stat) => (
-          <article key={stat.label} className="card p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9c9893]">{stat.label}</p>
-            <p className="mt-3 truncate font-mono text-3xl font-medium tracking-tight">{stat.value}</p>
-            <p className="mt-2 text-sm text-[#9c9893]">{stat.note}</p>
+          <article
+            key={stat.label}
+            className={`rounded-[1.5rem] border p-5 shadow-[0_1px_2px_rgba(0,0,0,0.35)] ${stat.cardClass}`}
+          >
+            <p className={`text-xs font-semibold uppercase tracking-[0.16em] ${stat.labelClass}`}>
+              {stat.label}
+            </p>
+            <p className={`amount mt-3 truncate text-3xl font-semibold tracking-tight ${stat.valueClass}`}>
+              {stat.value}
+            </p>
+            <p className="mt-2 text-sm opacity-70">{stat.note}</p>
           </article>
         ))}
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
         <section className="card h-fit p-5 sm:p-7">
-          <h2 className="font-display text-3xl italic">🤝 Who Owes Whom</h2>
-          <p className="mt-1 text-sm text-[#9c9893]">Equal splits, netted per person.</p>
-          <div className="mt-4 divide-y divide-white/[0.07]">
+          <h2 className="text-[1.65rem] font-semibold tracking-tight">🤝 Who Owes Whom</h2>
+          <p className="mt-1 text-sm text-[#b8b2a7]">Equal splits, netted per person.</p>
+          <div className="mt-4 divide-y divide-[#232328]">
             {props.balances.length ? (
               props.balances.map((balance) => (
                 <article key={balance.person} className="flex items-center gap-3 py-4 sm:gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#c9a96e]/14 font-semibold text-[#d4b47a]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332a1a] font-semibold text-[#e3c98a]">
                     {balance.person.slice(0, 1).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{balance.person}</p>
-                    <p className={`mt-0.5 text-sm ${balance.net > 0 ? "text-[#8fd0ae]" : "text-[#f0a3a3]"}`}>
+                    <p className={`mt-0.5 text-sm ${balance.net > 0 ? "text-[#6fce9f]" : "text-[#f08a80]"}`}>
                       {balance.net > 0
                         ? `Owes you ${formatMoney(balance.net, props.currency)}`
                         : `You owe ${formatMoney(Math.abs(balance.net), props.currency)}`}
@@ -1625,7 +1659,7 @@ function SplitsView(props: {
                   </div>
                   <button
                     type="button"
-                    className="btn-secondary shrink-0 !px-3.5 !py-2 text-sm"
+                    className="btn-secondary shrink-0 !min-h-[2.75rem] !rounded-full !px-4 text-sm"
                     onClick={() => openSettle(balance)}
                   >
                     Settle
@@ -1634,8 +1668,8 @@ function SplitsView(props: {
               ))
             ) : (
               <div className="py-10 text-center">
-                <p className="font-display text-2xl italic">All settled 🎉</p>
-                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#9c9893]">
+                <p className="text-xl font-semibold tracking-tight">All settled 🎉</p>
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#b8b2a7]">
                   Nobody owes anybody. Add a split and balances will show up here.
                 </p>
               </div>
@@ -1644,11 +1678,11 @@ function SplitsView(props: {
 
           {props.settlements.length > 0 && (
             <>
-              <h3 className="mt-6 font-display text-2xl italic">Settlements</h3>
-              <div className="mt-2 divide-y divide-white/[0.07]">
+              <h3 className="mt-6 text-xl font-semibold tracking-tight">Settlements</h3>
+              <div className="mt-2 divide-y divide-[#232328]">
                 {props.settlements.map((settlement) => (
                   <article key={settlement.id} className="flex items-center gap-3 py-3.5 sm:gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.055] text-lg">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#222227] text-base">
                       {settlement.direction === "received" ? "⬇️" : "⬆️"}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1657,15 +1691,15 @@ function SplitsView(props: {
                           ? `${settlement.person} paid you`
                           : `You paid ${settlement.person}`}
                       </p>
-                      <p className="mt-0.5 text-sm text-[#9c9893]">{formatDate(settlement.date)}</p>
+                      <p className="mt-0.5 text-sm text-[#b8b2a7]">{formatDate(settlement.date)}</p>
                     </div>
-                    <strong className="shrink-0 font-mono font-medium">
+                    <strong className="shrink-0 amount font-medium">
                       {formatMoney(settlement.amount, props.currency)}
                     </strong>
                     <button
                       type="button"
                       onClick={() => props.onDeleteSettlement(settlement)}
-                      className="shrink-0 rounded-xl p-2 text-[#9c9893] transition hover:bg-[#e06060]/12 hover:text-[#f0a3a3]"
+                      className="icon-btn danger shrink-0"
                       aria-label={`Delete settlement with ${settlement.person}`}
                       title="Delete"
                     >
@@ -1679,8 +1713,8 @@ function SplitsView(props: {
         </section>
 
         <section className="card h-fit p-5 sm:p-7">
-          <h2 className="font-display text-3xl italic">Add a Split</h2>
-          <p className="mt-1 text-sm text-[#9c9893]">Split equally, including you.</p>
+          <h2 className="text-[1.65rem] font-semibold tracking-tight">Add a Split</h2>
+          <p className="mt-1 text-sm text-[#b8b2a7]">Split equally, including you.</p>
           <form onSubmit={submitSplit} className="mt-6 space-y-5">
             <div>
               <label className="label" htmlFor="new-split-title">Title</label>
@@ -1695,14 +1729,14 @@ function SplitsView(props: {
                 required
               />
             </div>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-1">
               <div>
                 <label className="label" htmlFor="new-split-total">Total amount</label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{props.currency}</span>
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b8b2a7]">{props.currency}</span>
                   <input
                     id="new-split-total"
-                    className="input !pl-9 font-mono text-lg"
+                    className="input !pl-9 amount text-lg"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -1718,7 +1752,7 @@ function SplitsView(props: {
                 <label className="label" htmlFor="new-split-date">Date</label>
                 <input
                   id="new-split-date"
-                  className="input"
+                  className="input min-w-0"
                   type="date"
                   value={splitDate}
                   onChange={(event) => setSplitDate(event.target.value)}
@@ -1734,7 +1768,7 @@ function SplitsView(props: {
                 id="new-split-participants"
                 className="input"
                 type="text"
-                placeholder="Aish, Vaishnav"
+                placeholder="Meera, Vmeeranav"
                 value={participantsText}
                 onChange={(event) => setParticipantsText(event.target.value)}
               />
@@ -1754,7 +1788,7 @@ function SplitsView(props: {
               </select>
             </div>
             {participants.length > 0 && Number(total) > 0 && (
-              <p className="text-sm leading-6 text-[#9c9893]">
+              <p className="text-sm leading-6 text-[#b8b2a7]">
                 Each person&apos;s share:{" "}
                 {formatMoney(
                   equalShares(Number(total), participants.length + 1)[0],
@@ -1762,7 +1796,7 @@ function SplitsView(props: {
                 )}
               </p>
             )}
-            {formError && <p className="text-sm text-[#e06060]">{formError}</p>}
+            {formError && <p className="text-sm text-[#f08a80]">{formError}</p>}
             <button type="submit" className="btn-primary w-full py-3.5" disabled={props.busy}>
               {props.busy ? "Adding…" : "Add Split"}
             </button>
@@ -1771,35 +1805,35 @@ function SplitsView(props: {
       </div>
 
       <section className="card p-5 sm:p-7">
-        <h2 className="font-display text-3xl italic">Split History</h2>
-        <p className="mt-1 text-sm text-[#9c9893]">
+        <h2 className="text-[1.65rem] font-semibold tracking-tight">Split History</h2>
+        <p className="mt-1 text-sm text-[#b8b2a7]">
           {props.splits.length} split{props.splits.length === 1 ? "" : "s"} recorded
         </p>
-        <div className="mt-4 divide-y divide-white/[0.07]">
+        <div className="mt-4 divide-y divide-[#232328]">
           {props.splits.length ? (
             props.splits.map((split) => {
               const share = equalShares(split.totalAmount, split.participants.length + 1)[0];
               return (
                 <article key={split.id} className="flex items-center gap-3 py-4 sm:gap-4">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.055] text-xl">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332a1a] text-lg">
                     🤝
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{split.title}</p>
-                    <p className="mt-0.5 truncate text-sm text-[#9c9893]">
+                    <p className="mt-0.5 truncate text-sm text-[#b8b2a7]">
                       {formatDate(split.date)} · Paid by{" "}
                       {split.paidBy === "me" ? "you" : split.paidBy} · With{" "}
                       {split.participants.join(", ")} ·{" "}
                       {formatMoney(share, props.currency)} each
                     </p>
                   </div>
-                  <strong className="shrink-0 font-mono font-medium">
+                  <strong className="shrink-0 amount font-medium">
                     {formatMoney(split.totalAmount, props.currency)}
                   </strong>
                   <button
                     type="button"
                     onClick={() => props.onDeleteSplit(split)}
-                    className="shrink-0 rounded-xl p-2 text-[#9c9893] transition hover:bg-[#e06060]/12 hover:text-[#f0a3a3]"
+                    className="icon-btn danger shrink-0"
                     aria-label={`Delete split ${split.title}`}
                     title="Delete"
                   >
@@ -1810,8 +1844,8 @@ function SplitsView(props: {
             })
           ) : (
             <div className="py-10 text-center">
-              <p className="font-display text-2xl italic">No splits yet</p>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#9c9893]">
+              <p className="text-xl font-semibold tracking-tight">No splits yet</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#b8b2a7]">
                 Add your first split above, or tick “Split this expense” while adding an
                 expense.
               </p>
@@ -1823,7 +1857,7 @@ function SplitsView(props: {
       {settling && (
         <Modal title={`Settle with ${settling.person}`} onClose={() => setSettling(null)}>
           <form onSubmit={submitSettle} className="space-y-5">
-            <p className="leading-6 text-[#c9c4bb]">
+            <p className="leading-6 text-[#d6d0c4]">
               {settling.net > 0
                 ? `${settling.person} owes you ${formatMoney(settling.net, props.currency)}. Record what they paid you.`
                 : `You owe ${settling.person} ${formatMoney(Math.abs(settling.net), props.currency)}. Record what you paid them.`}
@@ -1831,10 +1865,10 @@ function SplitsView(props: {
             <div>
               <label className="label" htmlFor="settle-amount">Amount</label>
               <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{props.currency}</span>
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#b8b2a7]">{props.currency}</span>
                 <input
                   id="settle-amount"
-                  className="input !pl-9 font-mono text-lg"
+                  className="input !pl-9 amount text-lg"
                   type="number"
                   min="0.01"
                   step="0.01"
@@ -1856,7 +1890,7 @@ function SplitsView(props: {
                 required
               />
             </div>
-            {settleError && <p className="text-sm text-[#e06060]">{settleError}</p>}
+            {settleError && <p className="text-sm text-[#f08a80]">{settleError}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" className="btn-secondary" onClick={() => setSettling(null)}>
                 Cancel
@@ -1875,16 +1909,16 @@ function SplitsView(props: {
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#c9a96e]/35 bg-[#c9a96e]/12 font-display text-2xl italic text-[#d4b47a]">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#d4b47a]/35 bg-[#2a2113] text-xl font-semibold tracking-tight text-[#e3c98a]">
         ₹
       </div>
       {!compact && (
         <div>
-          <p className="font-display text-2xl italic leading-none">Chilav Book</p>
-          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#6f6c67]">Personal ledger</p>
+          <p className="text-xl font-semibold tracking-tight leading-none">Chilav Book</p>
+          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#a39d92]">Personal ledger</p>
         </div>
       )}
-      {compact && <p className="font-display text-xl italic">Chilav Book</p>}
+      {compact && <p className="font-display text-xl font-extrabold tracking-tight">Chilav Book</p>}
     </div>
   );
 }
@@ -1901,23 +1935,23 @@ function UserBox({
   onSignOut: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
+    <div className="flex items-center gap-3 rounded-2xl border border-[#2a2a30] bg-[#141416] p-3">
       {avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
       ) : (
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#c9a96e]/18 font-semibold text-[#d4b47a]">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#332a1a] font-semibold text-[#e3c98a]">
           {name.slice(0, 1).toUpperCase()}
         </div>
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{name}</p>
-        <p className="truncate text-xs text-[#9c9893]">{email}</p>
+        <p className="break-words text-xs leading-snug text-[#b8b2a7]">{email}</p>
       </div>
       <button
         type="button"
         onClick={onSignOut}
-        className="rounded-xl p-2 text-[#9c9893] transition hover:bg-white/[0.06] hover:text-white"
+        className="icon-btn"
         aria-label="Sign out"
         title="Sign out"
       >
@@ -1969,8 +2003,8 @@ function Dashboard(props: {
         <div
           className={`flex items-start justify-between gap-4 rounded-2xl border p-4 text-sm ${
             props.budgetPct > 100
-              ? "border-[#e06060]/40 bg-[#e06060]/10 text-[#f3caca]"
-              : "border-[#d4885a]/40 bg-[#d4885a]/10 text-[#ecd0ba]"
+              ? "border-[#5c322e] bg-[#3a1f1d] text-[#f5a49c]"
+              : "border-[#5a4630] bg-[#38271a] text-[#f0c08a]"
           }`}
         >
           <p>
@@ -1984,30 +2018,78 @@ function Dashboard(props: {
         </div>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <article key={stat.label} className="card p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9c9893]">{stat.label}</p>
-            <p className="mt-3 truncate font-mono text-3xl font-medium tracking-tight">{stat.value}</p>
-            <p className="mt-2 text-sm text-[#9c9893]">{stat.note}</p>
-          </article>
-        ))}
+      <section className="overflow-hidden rounded-[1.75rem] border border-[#d4b47a]/25 bg-[linear-gradient(135deg,#2e2413_0%,#201a10_52%,#171512_100%)] p-6 text-[#f5f1e8] shadow-[0_24px_48px_-20px_rgba(0,0,0,0.8)] sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#cbb98f]">
+              Spent this month
+            </p>
+            <p className="amount font-display mt-2 text-5xl font-extrabold tracking-tight sm:text-6xl">
+              {formatMoney(props.monthTotal, props.currency)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={props.onAdd}
+            className="btn-primary btn-gold shrink-0 !rounded-full"
+          >
+            <Icon path="M12 5v14M5 12h14" className="h-5 w-5" />
+            Add expense
+          </button>
+        </div>
+        {props.budget > 0 && (
+          <div className="mt-6">
+            <div className="h-2 overflow-hidden rounded-full bg-white/12">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  props.budgetPct > 100
+                    ? "bg-[#f08a80]"
+                    : props.budgetPct > 80
+                      ? "bg-[#eda45c]"
+                      : "bg-[#d4b47a]"
+                }`}
+                style={{ width: `${Math.min(props.budgetPct, 100)}%` }}
+              />
+            </div>
+            <p className="mt-2 text-sm text-[#d6d0c4]">
+              {props.budgetPct.toFixed(0)}% of {formatMoney(props.budget, props.currency)}{" "}
+              budget
+              {props.budgetPct <= 100
+                ? ` · ${formatMoney(props.budget - props.monthTotal, props.currency)} left`
+                : ""}
+            </p>
+          </div>
+        )}
+        <dl className="mt-7 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
+          {stats.slice(1).map((stat) => (
+            <div key={stat.label} className="min-w-0">
+              <dt className="truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a39d92]">
+                {stat.label}
+              </dt>
+              <dd className="amount mt-1.5 truncate text-lg font-semibold sm:text-2xl">
+                {stat.value}
+              </dd>
+              <dd className="mt-0.5 truncate text-xs text-[#a39d92] sm:text-sm">{stat.note}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
         <section className="card p-5 sm:p-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-3xl italic">Spending Trend</h2>
-              <p className="mt-1 text-sm text-[#9c9893]">Daily totals, ending today.</p>
+              <h2 className="text-[1.65rem] font-semibold tracking-tight">Spending Trend</h2>
+              <p className="mt-1 text-sm text-[#b8b2a7]">Daily totals, ending today.</p>
             </div>
-            <div className="flex gap-2">
+            <div className="segmented" role="group" aria-label="Trend range">
               {[7, 30, 90].map((days) => (
                 <button
                   key={days}
                   type="button"
                   onClick={() => props.setTrendDays(days)}
-                  className={`chip ${props.trendDays === days ? "active" : ""}`}
+                  className={props.trendDays === days ? "active" : ""}
+                  aria-pressed={props.trendDays === days}
                 >
                   {days}D
                 </button>
@@ -2018,7 +2100,7 @@ function Dashboard(props: {
         </section>
 
         <section className="card p-5 sm:p-7">
-          <h2 className="mb-5 font-display text-3xl italic">By Category</h2>
+          <h2 className="mb-5 text-[1.65rem] font-semibold tracking-tight">By Category</h2>
           <DonutChart totals={props.monthCategoryTotals} currency={props.currency} />
         </section>
       </div>
@@ -2026,12 +2108,12 @@ function Dashboard(props: {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
         <section className="card p-5 sm:p-7">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="font-display text-3xl italic">Recent Expenses</h2>
-            <button type="button" onClick={props.onViewAll} className="text-sm font-semibold text-[#d4b47a] hover:text-[#e6c98f]">
+            <h2 className="text-[1.65rem] font-semibold tracking-tight">Recent Expenses</h2>
+            <button type="button" onClick={props.onViewAll} className="text-sm font-semibold text-[#d4b47a] hover:text-[#e3c98a]">
               View All →
             </button>
           </div>
-          <div className="divide-y divide-white/[0.07]">
+          <div className="divide-y divide-[#232328]">
             {props.expenses.length ? (
               props.expenses.slice(0, 5).map((expense) => (
                 <ExpenseRow
@@ -2074,13 +2156,13 @@ function TodaySummary({
   const top = categoryTotals(todayExpenses)[0];
   return (
     <section className="card h-fit p-5 sm:p-7">
-      <h2 className="font-display text-3xl italic">Today&apos;s Summary</h2>
+      <h2 className="text-[1.65rem] font-semibold tracking-tight">Today&apos;s Summary</h2>
       <div className="mt-6 space-y-4">
         <SummaryRow label="Spent today" value={formatMoney(todayTotal, currency)} />
         <SummaryRow label="Transactions" value={String(todayExpenses.length)} />
         <SummaryRow label="Top category" value={top ? top.category : "—"} />
       </div>
-      <div className="mt-6 rounded-2xl border border-[#c9a96e]/25 bg-[#c9a96e]/[0.07] p-4 text-sm leading-6 text-[#ddd4c3]">
+      <div className="mt-6 rounded-2xl border border-[#4a4232] bg-[#262019] p-4 text-sm leading-6 text-[#e8dcc0]">
         {todayExpenses.length
           ? "Logged for today. Future-you says thanks."
           : "Nothing logged today yet. Even a ₹20 chai counts."}
@@ -2091,9 +2173,9 @@ function TodaySummary({
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] pb-4 last:border-0 last:pb-0">
-      <span className="text-sm text-[#9c9893]">{label}</span>
-      <strong className="truncate text-right font-mono font-medium">{value}</strong>
+    <div className="flex items-center justify-between gap-4 border-b border-[#232328] pb-4 last:border-0 last:pb-0">
+      <span className="text-sm text-[#b8b2a7]">{label}</span>
+      <strong className="truncate text-right amount font-medium">{value}</strong>
     </div>
   );
 }
@@ -2111,29 +2193,29 @@ function ExpenseRow({
 }) {
   return (
     <article className="flex items-center gap-3 py-4 sm:gap-4">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.055] text-xl">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#332a1a] text-lg">
         {categoryEmoji(expense.category)}
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {expense.description || categoryName(expense.category)}
           {expense.recurring && (
-            <span className="ml-2 rounded-full bg-[#c9a96e]/15 px-2 py-0.5 text-[11px] font-semibold text-[#d4b47a]">
+            <span className="ml-2 rounded-full bg-[#332a1a] px-2 py-0.5 text-[11px] font-semibold text-[#e3c98a]">
               ↻ Monthly
             </span>
           )}
         </p>
-        <p className="mt-0.5 truncate text-sm text-[#9c9893]">
+        <p className="mt-0.5 truncate text-sm text-[#b8b2a7]">
           {categoryName(expense.category)} · {formatDate(expense.date)}
           {expense.payment ? ` · ${expense.payment}` : ""}
         </p>
       </div>
-      <strong className="shrink-0 font-mono font-medium">{formatMoney(expense.amount, currency)}</strong>
+      <strong className="shrink-0 amount font-medium">{formatMoney(expense.amount, currency)}</strong>
       <div className="flex shrink-0 gap-1">
         <button
           type="button"
           onClick={() => onEdit(expense)}
-          className="rounded-xl p-2 text-[#9c9893] transition hover:bg-white/[0.06] hover:text-white"
+          className="icon-btn"
           aria-label={`Edit ${expense.description}`}
           title="Edit"
         >
@@ -2142,7 +2224,7 @@ function ExpenseRow({
         <button
           type="button"
           onClick={() => onDelete(expense)}
-          className="rounded-xl p-2 text-[#9c9893] transition hover:bg-[#e06060]/12 hover:text-[#f0a3a3]"
+          className="rounded-xl p-2 text-[#b8b2a7] transition hover:bg-[#3a1f1d] hover:text-[#f08a80]"
           aria-label={`Delete ${expense.description}`}
           title="Delete"
         >
@@ -2166,8 +2248,8 @@ function EmptyState({
 }) {
   return (
     <div className="py-12 text-center">
-      <p className="font-display text-2xl italic">{title}</p>
-      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#9c9893]">{message}</p>
+      <p className="text-xl font-semibold tracking-tight">{title}</p>
+      <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#b8b2a7]">{message}</p>
       <button type="button" className="btn-primary mt-5" onClick={onAction}>
         {actionLabel}
       </button>
@@ -2186,7 +2268,7 @@ function Modal({
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/72 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -2194,13 +2276,13 @@ function Modal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="card modal-in max-h-[92vh] w-full max-w-lg overflow-y-auto bg-[#1b1b1e] p-5 sm:p-7">
+      <section className="card modal-in max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-[1.75rem] p-5 sm:p-7">
         <div className="mb-6 flex items-center justify-between gap-4">
-          <h2 className="font-display text-3xl italic">{title}</h2>
+          <h2 className="text-[1.65rem] font-semibold tracking-tight">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-2xl leading-none text-[#9c9893] transition hover:bg-white/[0.06] hover:text-white"
+            className="icon-btn text-2xl leading-none"
             aria-label={`Close ${title}`}
           >
             ×
@@ -2214,14 +2296,14 @@ function Modal({
 
 function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
-    <div className="pointer-events-none fixed bottom-24 left-1/2 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col items-center gap-2 lg:bottom-6">
+    <div className="pointer-events-none fixed bottom-28 left-1/2 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col items-center gap-2 lg:bottom-6">
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className={`toast-in w-full rounded-2xl border px-4 py-3 text-center text-sm shadow-2xl backdrop-blur-xl ${
+          className={`toast-in w-full rounded-2xl border px-4 py-3 text-center text-sm font-medium shadow-[0_16px_40px_-12px_rgba(0,0,0,0.7)] ${
             toast.type === "error"
-              ? "border-[#e06060]/45 bg-[#3a1d1d]/92 text-[#f3caca]"
-              : "border-[#4caf89]/40 bg-[#173128]/92 text-[#c9ecd9]"
+              ? "border-[#f08a80]/40 bg-[#222227] text-[#f5a49c]"
+              : "border-[#6fce9f]/40 bg-[#222227] text-[#8fe0b4]"
           }`}
           role="status"
         >
