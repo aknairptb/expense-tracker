@@ -9,18 +9,18 @@ import {
 } from "@/lib/core";
 
 const PALETTE = [
-  "#b98a2f",
-  "#5b8a72",
-  "#7a93b8",
-  "#c47b5a",
-  "#9b7fb8",
-  "#c2a15c",
-  "#6aa3a0",
-  "#b86a7d",
-  "#8a9a5b",
-  "#7d8aa0",
-  "#c98f4e",
-  "#a8a29e",
+  "#d4b47a",
+  "#6fce9f",
+  "#8fb0d8",
+  "#e09a76",
+  "#b79fd4",
+  "#e3c98a",
+  "#7fc4c0",
+  "#d48ba0",
+  "#a9bd7a",
+  "#9fb0c4",
+  "#e5b06e",
+  "#b8b2a7",
 ];
 
 function paletteColor(index: number): string {
@@ -57,22 +57,22 @@ export function TrendChart({
           const y = height - padding - ratio * (height - padding * 2);
           return (
             <g key={ratio}>
-              <line x1={padding} x2={width - padding} y1={y} y2={y} stroke="#efeae1" />
-              <text x={padding} y={y - 5} fill="#a8a29e" fontSize="11">
+              <line x1={padding} x2={width - padding} y1={y} y2={y} stroke="#2a2a30" />
+              <text x={padding} y={y - 5} fill="#a39d92" fontSize="11">
                 {formatMoney(max * ratio, currency)}
               </text>
             </g>
           );
         })}
-        <polygon points={area} fill="rgba(185,138,47,.12)" />
-        <polyline points={line} fill="none" stroke="#b98a2f" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <polygon points={area} fill="rgba(212,180,122,.16)" />
+        <polyline points={line} fill="none" stroke="#d4b47a" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {points.map((point) => (
-          <circle key={point.date} cx={point.x} cy={point.y} r={days > 30 ? 2 : 3.5} fill="#ffffff" stroke="#b98a2f" strokeWidth="2">
+          <circle key={point.date} cx={point.x} cy={point.y} r={days > 30 ? 2 : 3.5} fill="#1a1a1d" stroke="#d4b47a" strokeWidth="2">
             <title>{`${point.label}: ${formatMoney(point.amount, currency)}`}</title>
           </circle>
         ))}
       </svg>
-      <div className="flex justify-between text-xs text-[#a8a29e]">
+      <div className="flex justify-between text-xs text-[#a39d92]">
         {data
           .filter((_, index) => index % labelEvery === 0 || index === data.length - 1)
           .map((point) => (
@@ -92,7 +92,7 @@ export function DonutChart({
 }) {
   const total = totals.reduce((sum, item) => sum + item.amount, 0);
   if (!total) {
-    return <p className="py-16 text-center text-sm text-[#78716c]">No data this month</p>;
+    return <p className="py-16 text-center text-sm text-[#b8b2a7]">No data this month</p>;
   }
 
   let cursor = 0;
@@ -110,22 +110,22 @@ export function DonutChart({
         role="img"
         aria-label="Spending by category"
       >
-        <div className="absolute inset-[24%] flex flex-col items-center justify-center rounded-full bg-white text-center shadow-[inset_0_0_0_1px_#efeae1]">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#a8a29e]">This month</span>
+        <div className="absolute inset-[24%] flex flex-col items-center justify-center rounded-full bg-[#1a1a1d] text-center shadow-[inset_0_0_0_1px_#2a2a30]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#a39d92]">This month</span>
           <strong className="amount mt-1 text-xl font-semibold">{formatMoney(total, currency)}</strong>
         </div>
       </div>
       <div className="grid w-full gap-2 text-sm">
         {totals.slice(0, 6).map((item, index) => (
           <div key={item.category} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-[#44403c]">
+            <span className="flex min-w-0 items-center gap-2 text-[#d6d0c4]">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ background: paletteColor(index) }}
               />
               <span className="truncate">{categoryName(item.category)}</span>
             </span>
-            <span className="amount text-[#78716c]">
+            <span className="amount text-[#b8b2a7]">
               {((item.amount / total) * 100).toFixed(0)}%
             </span>
           </div>
@@ -142,15 +142,15 @@ export function MonthlyBars({ expenses, currency }: { expenses: Expense[]; curre
     <div className="flex h-64 items-end gap-3 sm:gap-5" role="img" aria-label="Monthly spending comparison">
       {data.map((month) => (
         <div key={month.key} className="flex h-full flex-1 flex-col justify-end gap-2 text-center">
-          <span className="amount text-xs text-[#78716c]">{formatMoney(month.amount, currency)}</span>
-          <div className="flex flex-1 items-end rounded-t-xl bg-[#f5f2ec]">
+          <span className="amount text-xs text-[#b8b2a7]">{formatMoney(month.amount, currency)}</span>
+          <div className="flex flex-1 items-end rounded-t-xl bg-[#222227]">
             <div
-              className="w-full rounded-t-xl bg-gradient-to-t from-[#9a7224] to-[#d9b96a] transition-all duration-500"
+              className="w-full rounded-t-xl bg-gradient-to-t from-[#b98a2f] to-[#e3c98a] transition-all duration-500"
               style={{ height: `${Math.max((month.amount / max) * 100, month.amount ? 4 : 1)}%` }}
               title={`${month.label}: ${formatMoney(month.amount, currency)}`}
             />
           </div>
-          <span className="text-xs font-medium text-[#78716c]">{month.label}</span>
+          <span className="text-xs font-medium text-[#b8b2a7]">{month.label}</span>
         </div>
       ))}
     </div>
@@ -165,7 +165,7 @@ export function CategoryBars({
   currency: string;
 }) {
   if (!totals.length) {
-    return <p className="py-10 text-center text-sm text-[#78716c]">No data this month</p>;
+    return <p className="py-10 text-center text-sm text-[#b8b2a7]">No data this month</p>;
   }
   const max = totals[0].amount || 1;
   return (
@@ -174,9 +174,9 @@ export function CategoryBars({
         <div key={item.category}>
           <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
             <span>{item.category}</span>
-            <span className="amount font-medium text-[#1c1917]">{formatMoney(item.amount, currency)}</span>
+            <span className="amount font-medium text-[#f5f1e8]">{formatMoney(item.amount, currency)}</span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-[#f0ece3]">
+          <div className="h-2.5 overflow-hidden rounded-full bg-[#26262b]">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{
@@ -205,13 +205,13 @@ export function Heatmap({ expenses, currency }: { expenses: Expense[]; currency:
             style={{
               background:
                 day.amount === 0
-                  ? "#f0ece3"
-                  : `rgba(185,138,47,${0.25 + (day.amount / max) * 0.75})`,
+                  ? "#26262b"
+                  : `rgba(212,180,122,${0.25 + (day.amount / max) * 0.75})`,
             }}
           />
         ))}
       </div>
-      <div className="mt-3 flex items-center justify-between text-xs text-[#a8a29e]">
+      <div className="mt-3 flex items-center justify-between text-xs text-[#a39d92]">
         <span>90 days ago</span>
         <span>Less → more spending</span>
         <span>Today</span>
