@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     const pool = getPool();
     const [splitsResult, settlementsResult] = await Promise.all([
       pool.query<SplitRow>(
-        `SELECT id::text AS id, title, total_amount, paid_by, participants, date, expense_id, created_at
+        `SELECT id::text AS id, title, total_amount, paid_by, participants, shares, date, expense_id, created_at
          FROM splits WHERE user_id = $1 ORDER BY date DESC, created_at DESC`,
         [user.id],
       ),
@@ -52,15 +52,16 @@ export async function POST(request: Request) {
 
     await ensureSchema();
     const result = await getPool().query<SplitRow>(
-      `INSERT INTO splits (user_id, title, total_amount, paid_by, participants, date, expense_id)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)
-       RETURNING id::text AS id, title, total_amount, paid_by, participants, date, expense_id, created_at`,
+      `INSERT INTO splits (user_id, title, total_amount, paid_by, participants, shares, date, expense_id)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8)
+       RETURNING id::text AS id, title, total_amount, paid_by, participants, shares, date, expense_id, created_at`,
       [
         user.id,
         split.title,
         split.totalAmount,
         split.paidBy,
         JSON.stringify(split.participants),
+        split.shares ? JSON.stringify(split.shares) : null,
         split.date,
         split.expenseId || null,
       ],

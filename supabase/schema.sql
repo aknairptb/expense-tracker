@@ -27,9 +27,12 @@ create table if not exists public.settings (
 create index if not exists expenses_user_date_idx
   on public.expenses (user_id, date desc, created_at desc);
 
--- Split expenses: equal splits with named participants. paid_by is 'me' or a
--- participant name; participants excludes me. expense_id optionally links to
--- the expense row that recorded my share (plain value, no FK).
+-- Split expenses: equal or custom-amount splits with named participants.
+-- paid_by is 'me' or a participant name; participants excludes me. shares is
+-- null for equal splits, else custom amounts aligned as
+-- [myShare, ...participantShares] summing to total_amount. expense_id
+-- optionally links to the expense row that recorded my share (plain value,
+-- no FK).
 create table if not exists public.splits (
   id bigserial primary key,
   user_id varchar(255) not null,
@@ -37,10 +40,14 @@ create table if not exists public.splits (
   total_amount decimal(12, 2) not null check (total_amount > 0),
   paid_by varchar(255) not null,
   participants jsonb not null default '[]'::jsonb,
+  shares jsonb,
   date varchar(255) not null,
   expense_id varchar(255),
   created_at timestamptz not null default now()
 );
+
+alter table public.splits
+  add column if not exists shares jsonb;
 
 create index if not exists splits_user_date_idx
   on public.splits (user_id, date desc, created_at desc);

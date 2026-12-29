@@ -370,6 +370,11 @@ export interface Split {
   paidBy: string;
   /** Participant names, excluding me. */
   participants: string[];
+  /**
+   * Custom per-person amounts aligned as [myShare, ...participantShares].
+   * Null/absent = equal split.
+   */
+  shares?: number[] | null;
   date: string; // YYYY-MM-DD
   expenseId: string | null;
   createdAt: string;
@@ -380,6 +385,8 @@ export interface SplitInput {
   totalAmount: number;
   paidBy: string;
   participants: string[];
+  /** Custom amounts [myShare, ...participantShares]; null/absent = equal. */
+  shares?: number[] | null;
   date: string;
   expenseId?: string | null;
 }
@@ -445,6 +452,22 @@ export function equalShares(total: number, peopleCount: number): number[] {
 }
 
 /**
+ * Per-person shares for a split: custom shares when present and well-formed,
+ * otherwise equal shares. Index 0 is my share.
+ */
+export function splitShares(split: Split): number[] {
+  const shares = split.shares;
+  if (
+    Array.isArray(shares) &&
+    shares.length === split.participants.length + 1 &&
+    shares.every((share) => Number.isFinite(share) && share >= 0)
+  ) {
+    return shares.map(roundMoney);
+  }
+  return equalShares(split.totalAmount, split.participants.length + 1);
+}
+
+/**
  * Net balance per person from my perspective.
  * Positive = person owes me, negative = I owe person.
  */
@@ -455,7 +478,7 @@ export function computeBalances(splits: Split[], settlements: Settlement[]): Per
   };
 
   for (const split of splits) {
-    const shares = equalShares(split.totalAmount, split.participants.length + 1);
+    const shares = splitShares(split);
     if (split.paidBy === "me") {
       split.participants.forEach((person, index) => add(person, shares[index + 1]));
     } else {
@@ -532,6 +555,28 @@ export function validateSplitInput(
     return { ok: false, error: "Date must be a valid YYYY-MM-DD date." };
   }
 
+  let shares: number[] | null = null;
+  if (raw.shares !== undefined && raw.shares !== null) {
+    if (!Array.isArray(raw.shares) || raw.shares.length !== participants.length + 1) {
+      return {
+        ok: false,
+        error: "Custom shares must include an amount for you and each participant.",
+      };
+    }
+    const rounded: number[] = [];
+    for (const entry of raw.shares) {
+      if (typeof entry !== "number" || !Number.isFinite(entry) || entry < 0) {
+        return { ok: false, error: "Custom shares must be amounts of 0 or more." };
+      }
+      rounded.push(roundMoney(entry));
+    }
+    const sharesPaise = rounded.reduce((sum, share) => sum + Math.round(share * 100), 0);
+    if (sharesPaise !== Math.round(roundMoney(totalAmount) * 100)) {
+      return { ok: false, error: "Custom shares must add up to the total amount." };
+    }
+    shares = rounded;
+  }
+
   let expenseId: string | null = null;
   if (raw.expenseId !== undefined && raw.expenseId !== null && raw.expenseId !== "") {
     if (typeof raw.expenseId !== "string" || !ID_RE.test(raw.expenseId)) {
@@ -547,6 +592,7 @@ export function validateSplitInput(
       totalAmount: roundMoney(totalAmount),
       paidBy,
       participants,
+      shares,
       date: raw.date,
       expenseId,
     },

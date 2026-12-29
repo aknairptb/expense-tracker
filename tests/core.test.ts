@@ -155,9 +155,9 @@ describe("split shares", () => {
   });
 
   it("parses participant lists with trimming and de-duplication", () => {
-    expect(parseParticipants(" Meera, Vmeeranav ,meera,, Sougandh ")).toEqual([
+    expect(parseParticipants(" Meera, Arun ,meera,, Sougandh ")).toEqual([
       "Meera",
-      "Vmeeranav",
+      "Arun",
       "Sougandh",
     ]);
     expect(parseParticipants("")).toEqual([]);
@@ -170,7 +170,7 @@ function split(partial: Partial<Split>): Split {
     title: "Dinner",
     totalAmount: 900,
     paidBy: "me",
-    participants: ["Meera", "Vmeeranav"],
+    participants: ["Meera", "Arun"],
     date: "2026-12-29",
     expenseId: null,
     createdAt: "2026-12-29T10:00:00.000Z",
@@ -193,14 +193,14 @@ function settlement(partial: Partial<Settlement>): Settlement {
 describe("split balances", () => {
   it("participants owe me their shares when I paid", () => {
     expect(computeBalances([split({})], [])).toEqual([
+      { person: "Arun", net: 300 },
       { person: "Meera", net: 300 },
-      { person: "Vmeeranav", net: 300 },
     ]);
   });
 
   it("I owe the payer my share when someone else paid", () => {
-    expect(computeBalances([split({ paidBy: "Vmeeranav" })], [])).toEqual([
-      { person: "Vmeeranav", net: -300 },
+    expect(computeBalances([split({ paidBy: "Arun" })], [])).toEqual([
+      { person: "Arun", net: -300 },
     ]);
   });
 
@@ -209,22 +209,22 @@ describe("split balances", () => {
       [
         split({ id: "1", totalAmount: 1500 }),
         split({ id: "2", totalAmount: 600, paidBy: "Meera", participants: ["Meera"] }),
-        split({ id: "3", totalAmount: 900, paidBy: "Vmeeranav" }),
+        split({ id: "3", totalAmount: 900, paidBy: "Arun" }),
       ],
       [],
     );
     expect(balances).toEqual([
+      { person: "Arun", net: 200 },
       { person: "Meera", net: 200 },
-      { person: "Vmeeranav", net: 200 },
     ]);
   });
 
   it("received settlements reduce what a person owes me", () => {
     expect(computeBalances([split({})], [settlement({ amount: 300 })])).toEqual([
-      { person: "Vmeeranav", net: 300 },
+      { person: "Arun", net: 300 },
     ]);
     expect(computeBalances([split({})], [settlement({ amount: 120 })])).toEqual([
-      { person: "Vmeeranav", net: 300 },
+      { person: "Arun", net: 300 },
       { person: "Meera", net: 180 },
     ]);
   });
@@ -239,13 +239,35 @@ describe("split balances", () => {
     ).toEqual([{ person: "Meera", net: -200 }]);
   });
 
+  it("uses custom shares when I paid", () => {
+    // Total 900: my share 500, Meera 300, Arun 100.
+    expect(computeBalances([split({ shares: [500, 300, 100] })], [])).toEqual([
+      { person: "Meera", net: 300 },
+      { person: "Arun", net: 100 },
+    ]);
+  });
+
+  it("uses my custom share when someone else paid", () => {
+    // Arun paid 900; my custom share is 200, so I owe Arun 200.
+    expect(
+      computeBalances([split({ paidBy: "Arun", shares: [200, 300, 400] })], []),
+    ).toEqual([{ person: "Arun", net: -200 }]);
+  });
+
+  it("falls back to equal shares for malformed custom shares", () => {
+    expect(computeBalances([split({ shares: [900] })], [])).toEqual([
+      { person: "Arun", net: 300 },
+      { person: "Meera", net: 300 },
+    ]);
+  });
+
   it("sorts by absolute balance and drops settled people", () => {
     const balances = computeBalances(
-      [split({ totalAmount: 300 }), split({ id: "2", paidBy: "Vmeeranav", totalAmount: 3000 })],
+      [split({ totalAmount: 300 }), split({ id: "2", paidBy: "Arun", totalAmount: 3000 })],
       [],
     );
     expect(balances).toEqual([
-      { person: "Vmeeranav", net: -900 },
+      { person: "Arun", net: -900 },
       { person: "Meera", net: 100 },
     ]);
   });
@@ -256,7 +278,7 @@ describe("split validation", () => {
     title: "Dinner",
     totalAmount: 900,
     paidBy: "me",
-    participants: ["Meera", "Vmeeranav"],
+    participants: ["Meera", "Arun"],
     date: "2026-12-29",
   };
 
@@ -288,6 +310,41 @@ describe("split validation", () => {
     expect(validateSplitInput({ ...valid, paidBy: "Sougandh" }).ok).toBe(false);
     expect(validateSplitInput({ ...valid, date: "2026-02-30" }).ok).toBe(false);
     expect(validateSplitInput({ ...valid, expenseId: "bad id!" }).ok).toBe(false);
+  });
+
+  it("accepts custom shares that add up to the total", () => {
+    const result = validateSplitInput({ ...valid, shares: [500, 300, 100] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.shares).toEqual([500, 300, 100]);
+    // No shares / null shares stay equal splits.
+    const equal = validateSplitInput({ ...valid, shares: null });
+    expect(equal.ok).toBe(true);
+    if (equal.ok) expect(equal.value.shares).toBeNull();
+  });
+
+  it("allows a zero custom share", () => {
+    const result = validateSplitInput({ ...valid, shares: [900, 0, 0] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.shares).toEqual([900, 0, 0]);
+  });
+
+  it("rejects custom shares that do not add up to the total", () => {
+    expect(validateSplitInput({ ...valid, shares: [500, 300, 99] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, shares: [500, 300, 101] }).ok).toBe(false);
+    expect(
+      validateSplitInput({ ...valid, totalAmount: 100, shares: [33.33, 33.33, 33.33] }).ok,
+    ).toBe(false);
+    expect(
+      validateSplitInput({ ...valid, totalAmount: 100, shares: [33.34, 33.33, 33.33] }).ok,
+    ).toBe(true);
+  });
+
+  it("rejects custom shares with wrong length or negative amounts", () => {
+    expect(validateSplitInput({ ...valid, shares: [450, 450] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, shares: [300, 300, 300, 0] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, shares: [1000, -50, -50] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, shares: [500, Number.NaN, 400] }).ok).toBe(false);
+    expect(validateSplitInput({ ...valid, shares: "500,300,100" }).ok).toBe(false);
   });
 
   it("validates settlements", () => {

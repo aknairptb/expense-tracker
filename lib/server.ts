@@ -97,11 +97,13 @@ export async function ensureSchema(): Promise<void> {
           total_amount DECIMAL(12, 2) NOT NULL CHECK (total_amount > 0),
           paid_by VARCHAR(255) NOT NULL,
           participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+          shares JSONB,
           date VARCHAR(255) NOT NULL,
           expense_id VARCHAR(255),
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )
       `);
+      await pool.query("ALTER TABLE splits ADD COLUMN IF NOT EXISTS shares JSONB");
       await pool.query(
         "CREATE INDEX IF NOT EXISTS splits_user_date_idx ON splits (user_id, date DESC, created_at DESC)",
       );
@@ -208,6 +210,7 @@ export interface SplitRow {
   total_amount: string;
   paid_by: string;
   participants: unknown;
+  shares?: unknown;
   date: string;
   expense_id: string | null;
   created_at: string | Date;
@@ -217,12 +220,22 @@ export function rowToSplit(row: SplitRow): Split {
   const participants = Array.isArray(row.participants)
     ? row.participants.filter((name): name is string => typeof name === "string")
     : [];
+  const shares =
+    Array.isArray(row.shares) &&
+    row.shares.length === participants.length + 1 &&
+    row.shares.every(
+      (share): share is number =>
+        typeof share === "number" && Number.isFinite(share) && share >= 0,
+    )
+      ? row.shares
+      : null;
   return {
     id: String(row.id),
     title: row.title,
     totalAmount: Number(row.total_amount),
     paidBy: row.paid_by,
     participants,
+    shares,
     date: row.date,
     expenseId: row.expense_id || null,
     createdAt: new Date(row.created_at).toISOString(),
