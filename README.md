@@ -13,7 +13,8 @@ Personal expense tracker rebuilt with **Next.js, TypeScript, Tailwind CSS, Supab
 - Split expenses (🤝 Splits): equal or custom-amount splits with named participants, per-person
   who-owes-whom balances, and settlements. Ticking “Split this expense” while
   adding an expense records only your share as spending and creates the split
-  for the full total
+  for the full total. Participant names are saved automatically (or added
+  manually) as one-tap chips in both split forms, stored per user in settings
 - CSV export and import
 - Installable PWA shell
 - Browser-only demo mode for previewing without an account

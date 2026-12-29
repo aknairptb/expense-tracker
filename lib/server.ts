@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { Pool } from "pg";
 import {
   DEFAULT_SETTINGS,
+  normalizeSplitPeople,
   type Expense,
   type Settings,
   type Settlement,
@@ -188,10 +189,17 @@ export function rowToExpense(row: ExpenseRow): Expense {
 }
 
 export function rowsToSettings(rows: Array<{ key: string; value: string }>): Settings {
-  const settings = { ...DEFAULT_SETTINGS };
+  const settings: Settings = { ...DEFAULT_SETTINGS, splitPeople: [] };
   for (const row of rows) {
     if (row.key === "budget") settings.budget = Number(row.value) || 0;
     if (row.key === "currency") settings.currency = row.value || DEFAULT_SETTINGS.currency;
+    if (row.key === "splitPeople") {
+      try {
+        settings.splitPeople = normalizeSplitPeople(JSON.parse(row.value)) ?? [];
+      } catch {
+        settings.splitPeople = [];
+      }
+    }
   }
   return settings;
 }

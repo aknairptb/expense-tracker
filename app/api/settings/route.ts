@@ -43,6 +43,13 @@ export async function PUT(request: Request) {
         [user.id, String(validated.value.budget)],
       );
     }
+    if (validated.value.splitPeople !== undefined) {
+      await pool.query(
+        `INSERT INTO settings (user_id, key, value) VALUES ($1, 'splitPeople', $2)
+         ON CONFLICT (user_id, key) DO UPDATE SET value = EXCLUDED.value`,
+        [user.id, JSON.stringify(validated.value.splitPeople)],
+      );
+    }
     if (validated.value.currency !== undefined) {
       await pool.query(
         `INSERT INTO settings (user_id, key, value) VALUES ($1, 'currency', $2)
