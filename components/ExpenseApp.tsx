@@ -48,8 +48,8 @@ type ConfirmState = {
 const PAGE_SIZE = 10;
 const DEMO_EXPENSES_KEY = "chilav-book-demo-expenses";
 const DEMO_SETTINGS_KEY = "chilav-book-demo-settings";
-const DEMO_SPLITS_KEY = "chilav-book-demo-splits";
-const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements";
+const DEMO_SPLITS_KEY = "chilav-book-demo-splits-v2";
+const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements-v2";
 
 const NAV: Array<{ id: View; label: string; short: string; icon: string }> = [
   { id: "dashboard", label: "Dashboard", short: "Home", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
@@ -119,9 +119,9 @@ function demoSeed(): Expense[] {
 function demoSeedSplits(): Split[] {
   const today = todayISO();
   const rows: Array<[number, string, number, string, string[]]> = [
-    [4, "Dinner with friends", 1500, "me", ["Aish", "Vaishnav"]],
-    [2, "Cab to the airport", 900, "Vaishnav", ["Vaishnav", "Aish"]],
-    [9, "Movie tickets", 600, "Aish", ["Aish"]],
+    [4, "Dinner with friends", 1500, "me", ["Meera", "Vmeeranav"]],
+    [2, "Cab to the airport", 900, "Vmeeranav", ["Vmeeranav", "Meera"]],
+    [9, "Movie tickets", 600, "Meera", ["Meera"]],
   ];
   return rows.map(([daysAgo, title, totalAmount, paidBy, participants], index) => ({
     id: `demo-split-${index + 1}`,
@@ -140,7 +140,7 @@ function demoSeedSettlements(): Settlement[] {
   return [
     {
       id: "demo-settlement-1",
-      person: "Aish",
+      person: "Meera",
       amount: 100,
       direction: "received",
       date: addDays(today, -1),
@@ -1128,7 +1128,7 @@ export default function ExpenseApp() {
                           id="split-participants"
                           className="input"
                           type="text"
-                          placeholder="Aish, Vaishnav"
+                          placeholder="Meera, Vmeeranav"
                           value={splitParticipantsText}
                           onChange={(event) => setSplitParticipantsText(event.target.value)}
                         />
@@ -1768,7 +1768,7 @@ function SplitsView(props: {
                 id="new-split-participants"
                 className="input"
                 type="text"
-                placeholder="Aish, Vaishnav"
+                placeholder="Meera, Vmeeranav"
                 value={participantsText}
                 onChange={(event) => setParticipantsText(event.target.value)}
               />
