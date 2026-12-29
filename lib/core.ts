@@ -359,3 +359,228 @@ export function expensesFromCsv(text: string): ExpenseInput[] {
   }
   return imported;
 }
+
+// --- Split expenses -------------------------------------------------------
+
+export interface Split {
+  id: string;
+  title: string;
+  totalAmount: number;
+  /** "me" or the name of the participant who paid. */
+  paidBy: string;
+  /** Participant names, excluding me. */
+  participants: string[];
+  date: string; // YYYY-MM-DD
+  expenseId: string | null;
+  createdAt: string;
+}
+
+export interface SplitInput {
+  title: string;
+  totalAmount: number;
+  paidBy: string;
+  participants: string[];
+  date: string;
+  expenseId?: string | null;
+}
+
+export interface Settlement {
+  id: string;
+  person: string;
+  amount: number;
+  /** "received" = person paid me, "paid" = I paid person. */
+  direction: "received" | "paid";
+  date: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+export interface SettlementInput {
+  person: string;
+  amount: number;
+  direction: "received" | "paid";
+  date: string;
+}
+
+export interface PersonBalance {
+  person: string;
+  /** Positive = person owes me, negative = I owe person. */
+  net: number;
+}
+
+export const MAX_PARTICIPANTS = 20;
+export const MAX_NAME_LENGTH = 40;
+
+function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+/** Parse a comma-separated participant list: trimmed, de-duplicated (case-insensitive). */
+export function parseParticipants(text: string): string[] {
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const part of text.split(",")) {
+    const name = part.trim().slice(0, MAX_NAME_LENGTH);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+  }
+  return names;
+}
+
+/**
+ * Equal shares for `peopleCount` people (including me), in currency units
+ * rounded to 2dp. Remainder paise go to the first people in order
+ * (index 0 is my share), so the shares always sum exactly to `total`.
+ */
+export function equalShares(total: number, peopleCount: number): number[] {
+  const count = Math.max(1, Math.floor(peopleCount) || 1);
+  const totalPaise = Math.round(total * 100);
+  const base = Math.floor(totalPaise / count);
+  const remainder = totalPaise - base * count;
+  return Array.from({ length: count }, (_, index) =>
+    (base + (index < remainder ? 1 : 0)) / 100,
+  );
+}
+
+/**
+ * Net balance per person from my perspective.
+ * Positive = person owes me, negative = I owe person.
+ */
+export function computeBalances(splits: Split[], settlements: Settlement[]): PersonBalance[] {
+  const net = new Map<string, number>();
+  const add = (person: string, amount: number) => {
+    net.set(person, (net.get(person) || 0) + amount);
+  };
+
+  for (const split of splits) {
+    const shares = equalShares(split.totalAmount, split.participants.length + 1);
+    if (split.paidBy === "me") {
+      split.participants.forEach((person, index) => add(person, shares[index + 1]));
+    } else {
+      // Someone else paid: I owe them my share. The other participants owe
+      // the payer, not me, so they don't affect my balances.
+      add(split.paidBy, -shares[0]);
+    }
+  }
+
+  for (const settlement of settlements) {
+    // Money received from a person reduces what they owe me; money I pay a
+    // person reduces what I owe them (net moves up either way it settles).
+    add(settlement.person, settlement.direction === "received" ? -settlement.amount : settlement.amount);
+  }
+
+  return [...net.entries()]
+    .map(([person, amount]) => ({ person, net: roundMoney(amount) }))
+    .filter((balance) => Math.abs(balance.net) >= 0.01)
+    .sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.person.localeCompare(b.person));
+}
+
+function validatePersonName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  if (!name || name.length > MAX_NAME_LENGTH || name.toLowerCase() === "me") return null;
+  return name;
+}
+
+export function validateSplitInput(
+  input: unknown,
+): { ok: true; value: SplitInput } | { ok: false; error: string } {
+  if (!input || typeof input !== "object") {
+    return { ok: false, error: "Expected a JSON object." };
+  }
+  const raw = input as Record<string, unknown>;
+
+  const title = typeof raw.title === "string" ? raw.title.trim() : "";
+  if (!title || title.length > 120) {
+    return { ok: false, error: "Give the split a title (up to 120 characters)." };
+  }
+
+  const totalAmount = Number(raw.totalAmount);
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0 || totalAmount > 99_999_999.99) {
+    return { ok: false, error: "Total amount must be greater than 0." };
+  }
+
+  if (!Array.isArray(raw.participants) || raw.participants.length < 1) {
+    return { ok: false, error: "Add at least one participant." };
+  }
+  if (raw.participants.length > MAX_PARTICIPANTS) {
+    return { ok: false, error: `At most ${MAX_PARTICIPANTS} participants per split.` };
+  }
+  const participants: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw.participants) {
+    const name = validatePersonName(entry);
+    if (!name) {
+      return { ok: false, error: "Participant names must be 1-40 characters and not \"me\"." };
+    }
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      return { ok: false, error: "Participant names must be unique." };
+    }
+    seen.add(key);
+    participants.push(name);
+  }
+
+  const paidBy = typeof raw.paidBy === "string" ? raw.paidBy.trim() : "";
+  if (paidBy !== "me" && !participants.includes(paidBy)) {
+    return { ok: false, error: "Paid by must be you or one of the participants." };
+  }
+
+  if (!isValidDateString(raw.date)) {
+    return { ok: false, error: "Date must be a valid YYYY-MM-DD date." };
+  }
+
+  let expenseId: string | null = null;
+  if (raw.expenseId !== undefined && raw.expenseId !== null && raw.expenseId !== "") {
+    if (typeof raw.expenseId !== "string" || !ID_RE.test(raw.expenseId)) {
+      return { ok: false, error: "Invalid expense id." };
+    }
+    expenseId = raw.expenseId;
+  }
+
+  return {
+    ok: true,
+    value: {
+      title,
+      totalAmount: roundMoney(totalAmount),
+      paidBy,
+      participants,
+      date: raw.date,
+      expenseId,
+    },
+  };
+}
+
+export function validateSettlementInput(
+  input: unknown,
+): { ok: true; value: SettlementInput } | { ok: false; error: string } {
+  if (!input || typeof input !== "object") {
+    return { ok: false, error: "Expected a JSON object." };
+  }
+  const raw = input as Record<string, unknown>;
+
+  const person = validatePersonName(raw.person);
+  if (!person) {
+    return { ok: false, error: "Person name must be 1-40 characters." };
+  }
+
+  const amount = Number(raw.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 99_999_999.99) {
+    return { ok: false, error: "Amount must be greater than 0." };
+  }
+
+  if (raw.direction !== "received" && raw.direction !== "paid") {
+    return { ok: false, error: "Direction must be \"received\" or \"paid\"." };
+  }
+
+  if (!isValidDateString(raw.date)) {
+    return { ok: false, error: "Date must be a valid YYYY-MM-DD date." };
+  }
+
+  return {
+    ok: true,
+    value: { person, amount: roundMoney(amount), direction: raw.direction, date: raw.date },
+  };
+}
