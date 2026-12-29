@@ -1,0 +1,223 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-dm-sans), ui-sans-system, system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+  --color-ink: #0e0e0f;
+  --color-panel: #161618;
+  --color-card: #1e1e21;
+  --color-card-hover: #27272b;
+  --color-cream: #f0ede8;
+  --color-muted: #9c9893;
+  --color-faint: #6f6c67;
+  --color-gold: #c9a96e;
+  --color-gold-light: #d4b47a;
+  --color-success: #4caf89;
+  --color-danger: #e06060;
+  --color-warning: #d4885a;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(201, 169, 110, 0.14), transparent 34rem),
+    radial-gradient(circle at 92% 18%, rgba(76, 175, 137, 0.1), transparent 30rem),
+    radial-gradient(circle at 50% 110%, rgba(165, 133, 216, 0.1), transparent 34rem),
+    #0e0e0f;
+  color: #f0ede8;
+  font-family: var(--font-dm-sans), ui-sans-system, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+
+.input {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 0.85rem;
+  background: rgba(0, 0, 0, 0.24);
+  color: #f0ede8;
+  outline: none;
+  padding: 0.78rem 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.input:focus {
+  border-color: rgba(201, 169, 110, 0.75);
+  box-shadow: 0 0 0 3px rgba(201, 169, 110, 0.16);
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.input::placeholder {
+  color: #6f6c67;
+}
+
+select.input option {
+  background: #1e1e21;
+  color: #f0ede8;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: linear-gradient(135deg, #d4b47a, #b98f4e);
+  color: #17130c;
+  font-weight: 700;
+  padding: 0.82rem 1.1rem;
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.045);
+  color: #f0ede8;
+  font-weight: 600;
+  padding: 0.78rem 1rem;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.085);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.chip {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #9c9893;
+  padding: 0.42rem 0.78rem;
+  transition: all 0.18s ease;
+}
+
+.chip:hover,
+.chip.active {
+  border-color: rgba(201, 169, 110, 0.65);
+  background: rgba(201, 169, 110, 0.16);
+  color: #f0ede8;
+}
+
+.nav-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  background: transparent;
+  color: #9c9893;
+  padding: 0.78rem 0.9rem;
+  text-align: left;
+  transition: all 0.18s ease;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f0ede8;
+}
+
+.nav-btn.active {
+  border-color: rgba(201, 169, 110, 0.35);
+  background: rgba(201, 169, 110, 0.13);
+  color: #f0ede8;
+}
+
+.label {
+  display: block;
+  color: #9c9893;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 0.45rem;
+}
+
+.toast-in {
+  animation: toast-in 0.25s ease both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-in {
+  animation: modal-in 0.22s ease both;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.heatmap-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  min-width: 0;
+}
+
+::selection {
+  background: rgba(201, 169, 110, 0.35);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border: 3px solid #0e0e0f;
+  border-radius: 999px;
+}
