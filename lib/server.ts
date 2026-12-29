@@ -1,6 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { Pool } from "pg";
-import { DEFAULT_SETTINGS, type Expense, type Settings } from "./core";
+import {
+  DEFAULT_SETTINGS,
+  type Expense,
+  type Settings,
+  type Settlement,
+  type Split,
+} from "./core";
 
 export function supabaseConfig() {
   return {
@@ -83,6 +89,36 @@ export async function ensureSchema(): Promise<void> {
       await pool.query(
         "CREATE INDEX IF NOT EXISTS expenses_user_date_idx ON expenses (user_id, date DESC, created_at DESC)",
       );
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS splits (
+          id BIGSERIAL PRIMARY KEY,
+          user_id VARCHAR(255) NOT NULL,
+          title VARCHAR(255) NOT NULL,
+          total_amount DECIMAL(12, 2) NOT NULL CHECK (total_amount > 0),
+          paid_by VARCHAR(255) NOT NULL,
+          participants JSONB NOT NULL DEFAULT '[]'::jsonb,
+          date VARCHAR(255) NOT NULL,
+          expense_id VARCHAR(255),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `);
+      await pool.query(
+        "CREATE INDEX IF NOT EXISTS splits_user_date_idx ON splits (user_id, date DESC, created_at DESC)",
+      );
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS settlements (
+          id BIGSERIAL PRIMARY KEY,
+          user_id VARCHAR(255) NOT NULL,
+          person VARCHAR(255) NOT NULL,
+          amount DECIMAL(12, 2) NOT NULL CHECK (amount > 0),
+          direction VARCHAR(16) NOT NULL CHECK (direction IN ('received', 'paid')),
+          date VARCHAR(255) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+      `);
+      await pool.query(
+        "CREATE INDEX IF NOT EXISTS settlements_user_date_idx ON settlements (user_id, date DESC, created_at DESC)",
+      );
     })().catch((error) => {
       global.__chilavSchemaReady = undefined;
       throw error;
@@ -164,4 +200,51 @@ export async function readJson(request: Request): Promise<unknown> {
   } catch {
     throw new HttpError(400, "Request body must be valid JSON.");
   }
+}
+
+export interface SplitRow {
+  id: string;
+  title: string;
+  total_amount: string;
+  paid_by: string;
+  participants: unknown;
+  date: string;
+  expense_id: string | null;
+  created_at: string | Date;
+}
+
+export function rowToSplit(row: SplitRow): Split {
+  const participants = Array.isArray(row.participants)
+    ? row.participants.filter((name): name is string => typeof name === "string")
+    : [];
+  return {
+    id: String(row.id),
+    title: row.title,
+    totalAmount: Number(row.total_amount),
+    paidBy: row.paid_by,
+    participants,
+    date: row.date,
+    expenseId: row.expense_id || null,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+export interface SettlementRow {
+  id: string;
+  person: string;
+  amount: string;
+  direction: string;
+  date: string;
+  created_at: string | Date;
+}
+
+export function rowToSettlement(row: SettlementRow): Settlement {
+  return {
+    id: String(row.id),
+    person: row.person,
+    amount: Number(row.amount),
+    direction: row.direction === "paid" ? "paid" : "received",
+    date: row.date,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
 }

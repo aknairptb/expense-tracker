@@ -10,6 +10,10 @@ Personal expense tracker rebuilt with **Next.js, TypeScript, Tailwind CSS, Supab
 - Analytics with six-month comparison, category breakdown, and 90-day heatmap
 - Monthly budget alerts and currency selection (₹, $, €, £)
 - Payment methods and recurring-expense markers
+- Split expenses (🤝 Splits): equal splits with named participants, per-person
+  who-owes-whom balances, and settlements. Ticking “Split this expense” while
+  adding an expense records only your share as spending and creates the split
+  for the full total
 - CSV export and import
 - Installable PWA shell
 - Browser-only demo mode for previewing without an account
@@ -24,6 +28,13 @@ The rebuild intentionally keeps the original `expenses` and `settings` tables an
 - `GET/PUT /api/settings`
 - `GET /api/config`
 - `GET /api/health`
+- `GET/POST /api/splits` (GET returns splits, settlements, and balances)
+- `DELETE /api/splits/:id`
+- `POST /api/settlements`
+- `DELETE /api/settlements/:id`
+
+Splits use two new tables, `splits` and `settlements`, created automatically
+by the API if missing (see `supabase/schema.sql`).
 
 Every protected route verifies the Supabase access token on the server and scopes database queries to that user id.
 
@@ -76,4 +87,5 @@ The API creates the tables/index if they do not exist. The equivalent SQL is in 
 3. Add the preview and production origins to Supabase Auth redirect URLs if they are not already allowed.
 4. Merge after checking the preview deployment and Google sign-in.
 
-No database migration is required for the existing Chilav Book tables.
+No database migration is required for the existing Chilav Book tables; the
+`splits`/`settlements` tables are created on first use.

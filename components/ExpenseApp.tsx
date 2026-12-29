@@ -12,19 +12,29 @@ import {
   categoryEmoji,
   categoryName,
   categoryTotals,
+  computeBalances,
+  equalShares,
   expensesForMonth,
   expensesFromCsv,
   expensesToCsv,
   formatDate,
   formatMoney,
+  parseParticipants,
   sumExpenses,
   todayISO,
+  validateSettlementInput,
+  validateSplitInput,
   type Expense,
   type ExpenseInput,
+  type PersonBalance,
   type Settings,
+  type Settlement,
+  type SettlementInput,
+  type Split,
+  type SplitInput,
 } from "@/lib/core";
 
-type View = "dashboard" | "add" | "history" | "analytics";
+type View = "dashboard" | "add" | "history" | "splits" | "analytics";
 type Mode = "loading" | "auth" | "app" | "demo";
 type SortMode = "newest" | "oldest" | "highest" | "lowest";
 type Toast = { id: number; message: string; type: "success" | "error" };
@@ -38,12 +48,20 @@ type ConfirmState = {
 const PAGE_SIZE = 10;
 const DEMO_EXPENSES_KEY = "chilav-book-demo-expenses";
 const DEMO_SETTINGS_KEY = "chilav-book-demo-settings";
+const DEMO_SPLITS_KEY = "chilav-book-demo-splits";
+const DEMO_SETTLEMENTS_KEY = "chilav-book-demo-settlements";
 
-const NAV: Array<{ id: View; label: string; icon: string }> = [
-  { id: "dashboard", label: "Dashboard", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
-  { id: "add", label: "Add Expense", icon: "M12 5v14M5 12h14" },
-  { id: "history", label: "History", icon: "M4 6h16M4 12h16M4 18h10" },
-  { id: "analytics", label: "Analytics", icon: "M5 20V10M12 20V4M19 20v-7" },
+const NAV: Array<{ id: View; label: string; short: string; icon: string }> = [
+  { id: "dashboard", label: "Dashboard", short: "Home", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+  { id: "add", label: "Add Expense", short: "Add", icon: "M12 5v14M5 12h14" },
+  { id: "history", label: "History", short: "History", icon: "M4 6h16M4 12h16M4 18h10" },
+  {
+    id: "splits",
+    label: "Splits",
+    short: "Splits",
+    icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  },
+  { id: "analytics", label: "Analytics", short: "Stats", icon: "M5 20V10M12 20V4M19 20v-7" },
 ];
 
 function Icon({ path, className = "h-5 w-5" }: { path: string; className?: string }) {
@@ -98,6 +116,51 @@ function demoSeed(): Expense[] {
   }));
 }
 
+function demoSeedSplits(): Split[] {
+  const today = todayISO();
+  const rows: Array<[number, string, number, string, string[]]> = [
+    [4, "Dinner with friends", 1500, "me", ["Aish", "Vaishnav"]],
+    [2, "Cab to the airport", 900, "Vaishnav", ["Vaishnav", "Aish"]],
+    [9, "Movie tickets", 600, "Aish", ["Aish"]],
+  ];
+  return rows.map(([daysAgo, title, totalAmount, paidBy, participants], index) => ({
+    id: `demo-split-${index + 1}`,
+    title,
+    totalAmount,
+    paidBy,
+    participants,
+    date: addDays(today, -daysAgo),
+    expenseId: null,
+    createdAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+  }));
+}
+
+function demoSeedSettlements(): Settlement[] {
+  const today = todayISO();
+  return [
+    {
+      id: "demo-settlement-1",
+      person: "Aish",
+      amount: 100,
+      direction: "received",
+      date: addDays(today, -1),
+      createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+    },
+  ];
+}
+
+function sortSplits(splits: Split[]): Split[] {
+  return [...splits].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+function sortSettlements(settlements: Settlement[]): Settlement[] {
+  return [...settlements].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
 export default function ExpenseApp() {
   const [mode, setMode] = useState<Mode>("loading");
   const [configured, setConfigured] = useState(true);
@@ -105,6 +168,8 @@ export default function ExpenseApp() {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [splits, setSplits] = useState<Split[]>([]);
+  const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [view, setView] = useState<View>("dashboard");
   const [trendDays, setTrendDays] = useState(7);
@@ -125,6 +190,9 @@ export default function ExpenseApp() {
   const [description, setDescription] = useState("");
   const [payment, setPayment] = useState<string>(PAYMENT_METHODS[0]);
   const [recurring, setRecurring] = useState(false);
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [splitParticipantsText, setSplitParticipantsText] = useState("");
+  const [splitPaidBy, setSplitPaidBy] = useState("me");
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -167,20 +235,27 @@ export default function ExpenseApp() {
       setLoadError("");
       try {
         const headers = { Authorization: `Bearer ${activeSession.access_token}` };
-        const [expensesResponse, settingsResponse] = await Promise.all([
+        const [expensesResponse, settingsResponse, splitsResponse] = await Promise.all([
           fetch("/api/expenses", { headers, cache: "no-store" }),
           fetch("/api/settings", { headers, cache: "no-store" }),
+          fetch("/api/splits", { headers, cache: "no-store" }),
         ]);
         const expensesData = await expensesResponse.json().catch(() => ({}));
         const settingsData = await settingsResponse.json().catch(() => ({}));
+        const splitsData = await splitsResponse.json().catch(() => ({}));
         if (!expensesResponse.ok) {
           throw new Error(expensesData.error || "Could not load expenses.");
         }
         if (!settingsResponse.ok) {
           throw new Error(settingsData.error || "Could not load settings.");
         }
+        if (!splitsResponse.ok) {
+          throw new Error(splitsData.error || "Could not load splits.");
+        }
         setExpenses(sortExpenses(expensesData as Expense[]));
         setSettings({ ...DEFAULT_SETTINGS, ...(settingsData as Settings) });
+        setSplits(sortSplits((splitsData.splits || []) as Split[]));
+        setSettlements(sortSettlements((splitsData.settlements || []) as Settlement[]));
       } catch (error) {
         setLoadError(error instanceof Error ? error.message : "Could not load your data.");
       } finally {
@@ -239,6 +314,8 @@ export default function ExpenseApp() {
           } else {
             setMode((current) => (current === "demo" ? current : "auth"));
             setExpenses([]);
+            setSplits([]);
+            setSettlements([]);
             setSettings(DEFAULT_SETTINGS);
           }
         });
@@ -262,7 +339,9 @@ export default function ExpenseApp() {
     if (mode !== "demo") return;
     localStorage.setItem(DEMO_EXPENSES_KEY, JSON.stringify(expenses));
     localStorage.setItem(DEMO_SETTINGS_KEY, JSON.stringify(settings));
-  }, [expenses, settings, mode]);
+    localStorage.setItem(DEMO_SPLITS_KEY, JSON.stringify(splits));
+    localStorage.setItem(DEMO_SETTLEMENTS_KEY, JSON.stringify(settlements));
+  }, [expenses, settings, splits, settlements, mode]);
 
   useEffect(() => {
     setHistoryPage(1);
@@ -278,6 +357,16 @@ export default function ExpenseApp() {
   const todayTotal = useMemo(() => sumExpenses(todayExpenses), [todayExpenses]);
   const budgetPct = settings.budget > 0 ? (monthTotal / settings.budget) * 100 : 0;
   const currency = settings.currency || "₹";
+  const balances = useMemo(
+    () => computeBalances(splits, settlements),
+    [splits, settlements],
+  );
+  const addSplitParticipants = useMemo(
+    () => parseParticipants(splitParticipantsText),
+    [splitParticipantsText],
+  );
+  const effectiveSplitPaidBy =
+    splitPaidBy === "me" || addSplitParticipants.includes(splitPaidBy) ? splitPaidBy : "me";
 
   const filteredExpenses = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -323,15 +412,27 @@ export default function ExpenseApp() {
     try {
       const savedExpenses = localStorage.getItem(DEMO_EXPENSES_KEY);
       const savedSettings = localStorage.getItem(DEMO_SETTINGS_KEY);
+      const savedSplits = localStorage.getItem(DEMO_SPLITS_KEY);
+      const savedSettlements = localStorage.getItem(DEMO_SETTLEMENTS_KEY);
       setExpenses(savedExpenses ? sortExpenses(JSON.parse(savedExpenses) as Expense[]) : demoSeed());
       setSettings(
         savedSettings
           ? { ...DEFAULT_SETTINGS, ...(JSON.parse(savedSettings) as Settings) }
           : { budget: 10000, currency: "₹" },
       );
+      setSplits(
+        savedSplits ? sortSplits(JSON.parse(savedSplits) as Split[]) : demoSeedSplits(),
+      );
+      setSettlements(
+        savedSettlements
+          ? sortSettlements(JSON.parse(savedSettlements) as Settlement[])
+          : demoSeedSettlements(),
+      );
     } catch {
       setExpenses(demoSeed());
       setSettings({ budget: 10000, currency: "₹" });
+      setSplits(demoSeedSplits());
+      setSettlements(demoSeedSettlements());
     }
     setMode("demo");
     setView("dashboard");
@@ -342,6 +443,8 @@ export default function ExpenseApp() {
     if (mode === "demo") {
       setMode("auth");
       setExpenses([]);
+      setSplits([]);
+      setSettlements([]);
       setSettings(DEFAULT_SETTINGS);
       return;
     }
@@ -349,6 +452,8 @@ export default function ExpenseApp() {
     setSession(null);
     setUser(null);
     setExpenses([]);
+    setSplits([]);
+    setSettlements([]);
     setSettings(DEFAULT_SETTINGS);
     setMode("auth");
   }
@@ -371,6 +476,107 @@ export default function ExpenseApp() {
     }
   }
 
+  async function createSplitRecord(input: SplitInput): Promise<Split> {
+    const saved: Split =
+      mode === "demo"
+        ? {
+            id: crypto.randomUUID(),
+            title: input.title,
+            totalAmount: input.totalAmount,
+            paidBy: input.paidBy,
+            participants: input.participants,
+            date: input.date,
+            expenseId: input.expenseId || null,
+            createdAt: new Date().toISOString(),
+          }
+        : await apiFetch<Split>("/api/splits", {
+            method: "POST",
+            body: JSON.stringify(input),
+          });
+    setSplits((current) => sortSplits([saved, ...current]));
+    return saved;
+  }
+
+  async function addSplit(input: SplitInput): Promise<boolean> {
+    setBusy(true);
+    try {
+      await createSplitRecord(input);
+      toast("Split added.");
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not add split.", "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function askDeleteSplit(split: Split) {
+    setConfirm({
+      title: "Delete split?",
+      message: `${split.title} · ${formatMoney(split.totalAmount, currency)} will be removed and balances will change.`,
+      confirmLabel: "Delete",
+      action: async () => {
+        if (mode !== "demo") {
+          await apiFetch(`/api/splits/${encodeURIComponent(split.id)}`, {
+            method: "DELETE",
+          });
+        }
+        setSplits((current) => current.filter((item) => item.id !== split.id));
+        toast("Split deleted.");
+      },
+    });
+  }
+
+  async function recordSettlement(input: SettlementInput): Promise<boolean> {
+    setBusy(true);
+    try {
+      const saved: Settlement =
+        mode === "demo"
+          ? {
+              id: crypto.randomUUID(),
+              person: input.person,
+              amount: input.amount,
+              direction: input.direction,
+              date: input.date,
+              createdAt: new Date().toISOString(),
+            }
+          : await apiFetch<Settlement>("/api/settlements", {
+              method: "POST",
+              body: JSON.stringify(input),
+            });
+      setSettlements((current) => sortSettlements([saved, ...current]));
+      toast("Settlement recorded.");
+      return true;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not record settlement.", "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function askDeleteSettlement(settlement: Settlement) {
+    setConfirm({
+      title: "Delete settlement?",
+      message: `${formatMoney(settlement.amount, currency)} ${
+        settlement.direction === "received"
+          ? `received from ${settlement.person}`
+          : `paid to ${settlement.person}`
+      } will be removed and balances will change.`,
+      confirmLabel: "Delete",
+      action: async () => {
+        if (mode !== "demo") {
+          await apiFetch(`/api/settlements/${encodeURIComponent(settlement.id)}`, {
+            method: "DELETE",
+          });
+        }
+        setSettlements((current) => current.filter((item) => item.id !== settlement.id));
+        toast("Settlement deleted.");
+      },
+    });
+  }
+
   async function addExpense(event: FormEvent) {
     event.preventDefault();
     const parsedAmount = Number(amount);
@@ -379,12 +585,32 @@ export default function ExpenseApp() {
       return;
     }
 
+    let splitInput: SplitInput | null = null;
+    let myShare = parsedAmount;
+    if (splitEnabled) {
+      const validated = validateSplitInput({
+        title: description.trim() || categoryName(category),
+        totalAmount: parsedAmount,
+        paidBy: effectiveSplitPaidBy,
+        participants: addSplitParticipants,
+        date,
+      });
+      if (!validated.ok) {
+        toast(validated.error, "error");
+        return;
+      }
+      splitInput = validated.value;
+      // Only my equal share counts as my spending.
+      myShare = equalShares(splitInput.totalAmount, splitInput.participants.length + 1)[0];
+    }
+
+    const baseDescription = description.trim() || categoryName(category);
     const input: ExpenseInput = {
       id: crypto.randomUUID(),
-      amount: parsedAmount,
+      amount: myShare,
       category,
       date,
-      description: description.trim() || categoryName(category),
+      description: splitInput ? `${baseDescription} (split)` : baseDescription,
       payment,
       recurring,
       createdAt: new Date().toISOString(),
@@ -404,8 +630,29 @@ export default function ExpenseApp() {
       setDescription("");
       setRecurring(false);
       setDate(todayISO());
-      toast("Expense added.");
-      setView("dashboard");
+      if (splitInput) {
+        try {
+          await createSplitRecord({ ...splitInput, expenseId: saved.id });
+          setSplitEnabled(false);
+          setSplitParticipantsText("");
+          setSplitPaidBy("me");
+          toast(
+            `Expense added — your share is ${formatMoney(myShare, currency)}, split recorded.`,
+          );
+          setView("splits");
+        } catch (error) {
+          toast(
+            `Expense saved, but the split could not be created: ${
+              error instanceof Error ? error.message : "please add it from the Splits tab."
+            }`,
+            "error",
+          );
+          setView("splits");
+        }
+      } else {
+        toast("Expense added.");
+        setView("dashboard");
+      }
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not add expense.", "error");
     } finally {
@@ -854,6 +1101,56 @@ export default function ExpenseApp() {
                   />
                   Recurring monthly expense
                 </label>
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+                  <label className="flex cursor-pointer items-center gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={splitEnabled}
+                      onChange={(event) => setSplitEnabled(event.target.checked)}
+                      className="h-4 w-4 accent-[#c9a96e]"
+                    />
+                    🤝 Split this expense
+                  </label>
+                  {splitEnabled && (
+                    <div className="mt-4 space-y-4">
+                      <div>
+                        <label className="label" htmlFor="split-participants">
+                          Split with (comma-separated names)
+                        </label>
+                        <input
+                          id="split-participants"
+                          className="input"
+                          type="text"
+                          placeholder="Aish, Vaishnav"
+                          value={splitParticipantsText}
+                          onChange={(event) => setSplitParticipantsText(event.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="label" htmlFor="split-paid-by">Paid by</label>
+                        <select
+                          id="split-paid-by"
+                          className="input"
+                          value={effectiveSplitPaidBy}
+                          onChange={(event) => setSplitPaidBy(event.target.value)}
+                        >
+                          <option value="me">Me</option>
+                          {addSplitParticipants.map((name) => (
+                            <option key={name} value={name}>{name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="text-sm leading-6 text-[#9c9893]">
+                        {addSplitParticipants.length && Number(amount) > 0
+                          ? `Split equally between you and ${addSplitParticipants.join(", ")}. Only your share (${formatMoney(
+                              equalShares(Number(amount), addSplitParticipants.length + 1)[0],
+                              currency,
+                            )}) counts as your spending.`
+                          : "Enter the total amount and names — only your equal share counts as your spending."}
+                      </p>
+                    </div>
+                  )}
+                </div>
                 <button type="submit" className="btn-primary w-full py-3.5" disabled={busy}>
                   <Icon path="M12 5v14M5 12h14" className="h-5 w-5" />
                   {busy ? "Adding…" : "Add Expense"}
@@ -953,6 +1250,18 @@ export default function ExpenseApp() {
               </div>
             )}
           </section>
+        ) : view === "splits" ? (
+          <SplitsView
+            splits={splits}
+            settlements={settlements}
+            balances={balances}
+            currency={currency}
+            busy={busy}
+            onAddSplit={addSplit}
+            onDeleteSplit={askDeleteSplit}
+            onRecordSettlement={recordSettlement}
+            onDeleteSettlement={askDeleteSettlement}
+          />
         ) : (
           <div className="space-y-5">
             <section className="card p-5 sm:p-7">
@@ -974,7 +1283,7 @@ export default function ExpenseApp() {
         )}
       </main>
 
-      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-4 rounded-3xl border border-white/[0.1] bg-[#161618]/92 p-1.5 shadow-2xl backdrop-blur-2xl lg:hidden" aria-label="Mobile navigation">
+      <nav className="fixed inset-x-3 bottom-3 z-30 grid grid-cols-5 rounded-3xl border border-white/[0.1] bg-[#161618]/92 p-1.5 shadow-2xl backdrop-blur-2xl lg:hidden" aria-label="Mobile navigation">
         {NAV.map((item) => (
           <button
             key={item.id}
@@ -985,7 +1294,7 @@ export default function ExpenseApp() {
             }`}
           >
             <Icon path={item.icon} className="h-5 w-5" />
-            {item.label.replace(" Expense", "")}
+            {item.short}
           </button>
         ))}
       </nav>
@@ -1185,6 +1494,380 @@ export default function ExpenseApp() {
       )}
 
       <Toasts toasts={toasts} />
+    </div>
+  );
+}
+
+function SplitsView(props: {
+  splits: Split[];
+  settlements: Settlement[];
+  balances: PersonBalance[];
+  currency: string;
+  busy: boolean;
+  onAddSplit: (input: SplitInput) => Promise<boolean>;
+  onDeleteSplit: (split: Split) => void;
+  onRecordSettlement: (input: SettlementInput) => Promise<boolean>;
+  onDeleteSettlement: (settlement: Settlement) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [total, setTotal] = useState("");
+  const [splitDate, setSplitDate] = useState(todayISO());
+  const [participantsText, setParticipantsText] = useState("");
+  const [paidBy, setPaidBy] = useState("me");
+  const [formError, setFormError] = useState("");
+  const [settling, setSettling] = useState<PersonBalance | null>(null);
+  const [settleAmount, setSettleAmount] = useState("");
+  const [settleDate, setSettleDate] = useState(todayISO());
+  const [settleError, setSettleError] = useState("");
+
+  const participants = useMemo(
+    () => parseParticipants(participantsText),
+    [participantsText],
+  );
+  const effectivePaidBy =
+    paidBy === "me" || participants.includes(paidBy) ? paidBy : "me";
+  const owedToMe = props.balances
+    .filter((balance) => balance.net > 0)
+    .reduce((sum, balance) => sum + balance.net, 0);
+  const iOwe = props.balances
+    .filter((balance) => balance.net < 0)
+    .reduce((sum, balance) => sum - balance.net, 0);
+  const net = owedToMe - iOwe;
+
+  async function submitSplit(event: FormEvent) {
+    event.preventDefault();
+    const validated = validateSplitInput({
+      title,
+      totalAmount: Number(total),
+      paidBy: effectivePaidBy,
+      participants,
+      date: splitDate,
+    });
+    if (!validated.ok) {
+      setFormError(validated.error);
+      return;
+    }
+    setFormError("");
+    if (await props.onAddSplit(validated.value)) {
+      setTitle("");
+      setTotal("");
+      setParticipantsText("");
+      setPaidBy("me");
+      setSplitDate(todayISO());
+    }
+  }
+
+  function openSettle(balance: PersonBalance) {
+    setSettling(balance);
+    setSettleAmount(String(Math.abs(balance.net)));
+    setSettleDate(todayISO());
+    setSettleError("");
+  }
+
+  async function submitSettle(event: FormEvent) {
+    event.preventDefault();
+    if (!settling) return;
+    const validated = validateSettlementInput({
+      person: settling.person,
+      amount: Number(settleAmount),
+      direction: settling.net > 0 ? "received" : "paid",
+      date: settleDate,
+    });
+    if (!validated.ok) {
+      setSettleError(validated.error);
+      return;
+    }
+    if (await props.onRecordSettlement(validated.value)) {
+      setSettling(null);
+    }
+  }
+
+  const summary = [
+    { label: "You are owed", value: formatMoney(owedToMe, props.currency), note: "From friends" },
+    { label: "You owe", value: formatMoney(iOwe, props.currency), note: "To friends" },
+    {
+      label: "Net balance",
+      value: `${net < 0 ? "−" : ""}${formatMoney(Math.abs(net), props.currency)}`,
+      note: net > 0 ? "In your favour" : net < 0 ? "You are behind" : "All settled",
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section className="grid gap-4 sm:grid-cols-3">
+        {summary.map((stat) => (
+          <article key={stat.label} className="card p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9c9893]">{stat.label}</p>
+            <p className="mt-3 truncate font-mono text-3xl font-medium tracking-tight">{stat.value}</p>
+            <p className="mt-2 text-sm text-[#9c9893]">{stat.note}</p>
+          </article>
+        ))}
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)]">
+        <section className="card h-fit p-5 sm:p-7">
+          <h2 className="font-display text-3xl italic">🤝 Who Owes Whom</h2>
+          <p className="mt-1 text-sm text-[#9c9893]">Equal splits, netted per person.</p>
+          <div className="mt-4 divide-y divide-white/[0.07]">
+            {props.balances.length ? (
+              props.balances.map((balance) => (
+                <article key={balance.person} className="flex items-center gap-3 py-4 sm:gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#c9a96e]/14 font-semibold text-[#d4b47a]">
+                    {balance.person.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{balance.person}</p>
+                    <p className={`mt-0.5 text-sm ${balance.net > 0 ? "text-[#8fd0ae]" : "text-[#f0a3a3]"}`}>
+                      {balance.net > 0
+                        ? `Owes you ${formatMoney(balance.net, props.currency)}`
+                        : `You owe ${formatMoney(Math.abs(balance.net), props.currency)}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-secondary shrink-0 !px-3.5 !py-2 text-sm"
+                    onClick={() => openSettle(balance)}
+                  >
+                    Settle
+                  </button>
+                </article>
+              ))
+            ) : (
+              <div className="py-10 text-center">
+                <p className="font-display text-2xl italic">All settled 🎉</p>
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#9c9893]">
+                  Nobody owes anybody. Add a split and balances will show up here.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {props.settlements.length > 0 && (
+            <>
+              <h3 className="mt-6 font-display text-2xl italic">Settlements</h3>
+              <div className="mt-2 divide-y divide-white/[0.07]">
+                {props.settlements.map((settlement) => (
+                  <article key={settlement.id} className="flex items-center gap-3 py-3.5 sm:gap-4">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/[0.055] text-lg">
+                      {settlement.direction === "received" ? "⬇️" : "⬆️"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">
+                        {settlement.direction === "received"
+                          ? `${settlement.person} paid you`
+                          : `You paid ${settlement.person}`}
+                      </p>
+                      <p className="mt-0.5 text-sm text-[#9c9893]">{formatDate(settlement.date)}</p>
+                    </div>
+                    <strong className="shrink-0 font-mono font-medium">
+                      {formatMoney(settlement.amount, props.currency)}
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => props.onDeleteSettlement(settlement)}
+                      className="shrink-0 rounded-xl p-2 text-[#9c9893] transition hover:bg-[#e06060]/12 hover:text-[#f0a3a3]"
+                      aria-label={`Delete settlement with ${settlement.person}`}
+                      title="Delete"
+                    >
+                      <Icon path="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" className="h-4 w-4" />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="card h-fit p-5 sm:p-7">
+          <h2 className="font-display text-3xl italic">Add a Split</h2>
+          <p className="mt-1 text-sm text-[#9c9893]">Split equally, including you.</p>
+          <form onSubmit={submitSplit} className="mt-6 space-y-5">
+            <div>
+              <label className="label" htmlFor="new-split-title">Title</label>
+              <input
+                id="new-split-title"
+                className="input"
+                type="text"
+                maxLength={120}
+                placeholder="Dinner, cab, tickets…"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                required
+              />
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="new-split-total">Total amount</label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{props.currency}</span>
+                  <input
+                    id="new-split-total"
+                    className="input !pl-9 font-mono text-lg"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={total}
+                    onChange={(event) => setTotal(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="label" htmlFor="new-split-date">Date</label>
+                <input
+                  id="new-split-date"
+                  className="input"
+                  type="date"
+                  value={splitDate}
+                  onChange={(event) => setSplitDate(event.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="new-split-participants">
+                Split with (comma-separated names)
+              </label>
+              <input
+                id="new-split-participants"
+                className="input"
+                type="text"
+                placeholder="Aish, Vaishnav"
+                value={participantsText}
+                onChange={(event) => setParticipantsText(event.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="new-split-paid-by">Paid by</label>
+              <select
+                id="new-split-paid-by"
+                className="input"
+                value={effectivePaidBy}
+                onChange={(event) => setPaidBy(event.target.value)}
+              >
+                <option value="me">Me</option>
+                {participants.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </div>
+            {participants.length > 0 && Number(total) > 0 && (
+              <p className="text-sm leading-6 text-[#9c9893]">
+                Each person&apos;s share:{" "}
+                {formatMoney(
+                  equalShares(Number(total), participants.length + 1)[0],
+                  props.currency,
+                )}
+              </p>
+            )}
+            {formError && <p className="text-sm text-[#e06060]">{formError}</p>}
+            <button type="submit" className="btn-primary w-full py-3.5" disabled={props.busy}>
+              {props.busy ? "Adding…" : "Add Split"}
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <section className="card p-5 sm:p-7">
+        <h2 className="font-display text-3xl italic">Split History</h2>
+        <p className="mt-1 text-sm text-[#9c9893]">
+          {props.splits.length} split{props.splits.length === 1 ? "" : "s"} recorded
+        </p>
+        <div className="mt-4 divide-y divide-white/[0.07]">
+          {props.splits.length ? (
+            props.splits.map((split) => {
+              const share = equalShares(split.totalAmount, split.participants.length + 1)[0];
+              return (
+                <article key={split.id} className="flex items-center gap-3 py-4 sm:gap-4">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/[0.055] text-xl">
+                    🤝
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{split.title}</p>
+                    <p className="mt-0.5 truncate text-sm text-[#9c9893]">
+                      {formatDate(split.date)} · Paid by{" "}
+                      {split.paidBy === "me" ? "you" : split.paidBy} · With{" "}
+                      {split.participants.join(", ")} ·{" "}
+                      {formatMoney(share, props.currency)} each
+                    </p>
+                  </div>
+                  <strong className="shrink-0 font-mono font-medium">
+                    {formatMoney(split.totalAmount, props.currency)}
+                  </strong>
+                  <button
+                    type="button"
+                    onClick={() => props.onDeleteSplit(split)}
+                    className="shrink-0 rounded-xl p-2 text-[#9c9893] transition hover:bg-[#e06060]/12 hover:text-[#f0a3a3]"
+                    aria-label={`Delete split ${split.title}`}
+                    title="Delete"
+                  >
+                    <Icon path="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" className="h-4 w-4" />
+                  </button>
+                </article>
+              );
+            })
+          ) : (
+            <div className="py-10 text-center">
+              <p className="font-display text-2xl italic">No splits yet</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[#9c9893]">
+                Add your first split above, or tick “Split this expense” while adding an
+                expense.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {settling && (
+        <Modal title={`Settle with ${settling.person}`} onClose={() => setSettling(null)}>
+          <form onSubmit={submitSettle} className="space-y-5">
+            <p className="leading-6 text-[#c9c4bb]">
+              {settling.net > 0
+                ? `${settling.person} owes you ${formatMoney(settling.net, props.currency)}. Record what they paid you.`
+                : `You owe ${settling.person} ${formatMoney(Math.abs(settling.net), props.currency)}. Record what you paid them.`}
+            </p>
+            <div>
+              <label className="label" htmlFor="settle-amount">Amount</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9c9893]">{props.currency}</span>
+                <input
+                  id="settle-amount"
+                  className="input !pl-9 font-mono text-lg"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={settleAmount}
+                  onChange={(event) => setSettleAmount(event.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="settle-date">Date</label>
+              <input
+                id="settle-date"
+                className="input"
+                type="date"
+                value={settleDate}
+                onChange={(event) => setSettleDate(event.target.value)}
+                required
+              />
+            </div>
+            {settleError && <p className="text-sm text-[#e06060]">{settleError}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setSettling(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" disabled={props.busy}>
+                {props.busy ? "Saving…" : "Record Settlement"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
