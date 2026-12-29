@@ -31,13 +31,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "Chilav Book",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e0e0f",
+  themeColor: "#faf9f6",
   width: "device-width",
   initialScale: 1,
 };
